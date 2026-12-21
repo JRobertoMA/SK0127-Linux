@@ -132,12 +132,12 @@ class Star(Effect):
 
 
 class Sync(Effect):
-    """El tono sigue a la frecuencia dominante y viaja del centro a los lados"""
+    """Cada pulso lanza una ola del color de la nota dominante, que va del centro
+    a los lados y llega justo cuando sale la siguiente"""
     name = 'Sync'
 
     def __init__(self, get_color):
         super().__init__(get_color)
-        self.value = 0.0
         self.trail = np.zeros((int(1.5 / DT), 3))
 
     def render(self, audio):
@@ -145,34 +145,35 @@ class Sync(Effect):
         if weights.sum() > 1e-6:
             dominant = float(weights @ np.linspace(0, 1, len(weights)) / weights.sum())
             self.hue += (dominant * 0.85 - self.hue) * smoothing(0.6)
-        value = min(1.0, audio.level * 0.6 + audio.pulse * audio.level * 0.8)
-        self.value += (value - self.value) * smoothing(0.06)
+        value = 0.0 if audio.silent else min(1.0, 0.1 * audio.level + 0.9 * audio.pulse)
         self.trail = np.roll(self.trail, 1, axis=0)
-        self.trail[0] = hsv(self.hue, 1.0, self.value)
-        # Llega a los extremos en dos pulsos
-        age = DISTANCE * min(2 * audio.period / DT, len(self.trail) - 1)
+        self.trail[0] = hsv(self.hue, 1.0, value)
+        age = DISTANCE * min(audio.period / DT, len(self.trail) - 1)
         steps = np.arange(len(self.trail))
         return np.stack([np.interp(age, steps, self.trail[:, c]) for c in range(3)], axis=1)
 
 
 class Sine(Effect):
-    """Onda que recorre las luces al compás; la música le da la amplitud"""
+    """Onda que avanza un paso en cada pulso y se queda quieta entre pulsos"""
     name = 'Sine'
     offset = 0.0
-    speed = 0.5
+    target = 0.0
 
     def render(self, audio):
-        # Una onda completa cada cuatro pulsos
-        self.speed += (0.25 / audio.period - self.speed) * smoothing(1.0)
-        self.offset += self.speed * DT * (0.3 if audio.silent else 1)
+        if audio.beat:
+            self.target += 0.25  # un cuarto de onda por pulso: vuelve a su sitio cada compás
+        if audio.silent:
+            self.target += 0.05 * DT
+        self.offset += (self.target - self.offset) * smoothing(0.07)
         self.hue += 0.02 * DT
         wave = (1 + np.sin(2 * math.pi * (np.linspace(0, 2, TOTAL_LEDS) - self.offset))) / 2
-        strength = min(1.0, audio.level * 0.9 + 0.3 * audio.pulse * audio.level)
-        return hsv(self.hue + 0.15 * wave, 1.0, wave ** 1.5 * strength)
+        strength = 0.0 if audio.silent else min(1.0, 0.35 + 0.3 * audio.level + 0.5 * audio.pulse)
+        return hsv(self.hue + 0.15 * wave, 1.0, wave ** 2 * strength)
 
 
 class Bubbles(Effect):
-    """Cada pulso crea burbujas que crecen y se desvanecen"""
+    """Una burbuja por pulso, alternando lado: aparece con un destello, crece y se
+    apaga antes del pulso siguiente. En el primero de cada compás salen dos"""
     name = 'Bubbles'
 
     def __init__(self, get_color):
@@ -181,19 +182,23 @@ class Bubbles(Effect):
 
     def render(self, audio):
         if audio.beat and not audio.silent:
-            for _ in range(1 + (audio.beats % 4 == 0) + (audio.level > 0.6)):
+            count = 2 if audio.beats % 4 == 0 else 1
+            for k in range(count):
+                half = (audio.beats + k) % 2  # izquierda y derecha por turnos
+                center = (half + random.uniform(0.2, 0.8)) * TOTAL_LEDS / 2
                 self.hue += GOLDEN
-                self.bubbles.append([random.uniform(0, TOTAL_LEDS), self.hue, 4 + 8 * audio.level, 0.0])
+                self.bubbles.append([center, self.hue, 5 + 7 * audio.level, 0.0])
 
         colors = np.zeros((TOTAL_LEDS, 3))
-        life = max(1.0, 3 * audio.period)
+        life = 1.3 * audio.period
         for bubble in self.bubbles:
             center, hue, size, age = bubble
-            radius = 1 + size * math.sqrt(age)
-            shape = ease((radius - abs(np.arange(TOTAL_LEDS) - center)) / 2)
-            colors = np.maximum(colors, hsv(hue, 0.9, shape * (1 - age) ** 1.5))
+            radius = 1 + size * ease(age * 2.5)
+            shape = ease((radius - abs(np.arange(TOTAL_LEDS) - center)) / 1.5)
+            flash = max(0.0, 1 - age * 5)  # blanca al nacer
+            colors = np.maximum(colors, hsv(hue, 1 - 0.7 * flash, shape * (1 - age) ** 2))
             bubble[3] += DT / life
-        self.bubbles = [b for b in self.bubbles if b[3] < 1][-8:]
+        self.bubbles = [b for b in self.bubbles if b[3] < 1]
         return colors
 
 
