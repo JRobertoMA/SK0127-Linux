@@ -11,8 +11,8 @@ Interfaz web para controlar las luces LED Skydimo en Linux con Node.js y Python.
 - ⚙️ **Configuración dinámica** - Selecciona puerto USB, monitor y fuente de audio desde la interfaz
 - 🔄 **WebSocket en tiempo real** - Actualizaciones instantáneas del estado
 - 🚀 **Auto-inicio con systemd** - Se inicia automáticamente con el SO
-- 📱 **Acceso desde la red local** - Controla desde tu celular o tablet
-- 🔌 **Auto-selección inteligente** - Detecta automáticamente `/dev/ttyUSB0` al iniciar
+- 🔒 **Solo local** - Por defecto solo acepta conexiones desde la propia computadora
+- 🔌 **Detección de las luces** - Las encuentra por su respuesta, aunque cambie el número de puerto
 
 ## 📋 Requisitos Previos
 
@@ -36,10 +36,9 @@ sudo apt update
 sudo apt install nodejs npm
 ```
 
-### 2. Instalar dependencias de Python (si no las tienes):
-```bash
-pip3 install pyserial numpy mss pillow
-```
+### 2. Dependencias de Python
+
+No hay que instalarlas a mano: el instalador (paso 4) crea el entorno `.venv` en la raíz del proyecto con las versiones de `requirements.txt`. El servidor lo usa directamente, sin activarlo.
 
 ### 3. Instalar herramientas para selección de área (opcional):
 ```bash
@@ -53,8 +52,6 @@ Esto instalará `slop`, `scrot` o `xdotool` para poder usar la función de área
 ```bash
 ./install.sh
 ```
-
-El instalador te preguntará si deseas configurar el servicio systemd para auto-inicio.
 
 ## 🎮 Uso
 
@@ -93,19 +90,13 @@ sudo systemctl disable skydimo-web
 
 ## 🌐 Acceso desde otros dispositivos
 
-Para acceder desde tu celular o tablet en la misma red WiFi:
+Por defecto el servidor solo escucha en `127.0.0.1`. Para controlarlo desde el celular u otro equipo de tu red, inícialo así y abre `http://TU_IP:3000` (la IP sale de `hostname -I`):
 
-1. Obtén la IP de tu computadora:
 ```bash
-hostname -I
+HOST=0.0.0.0 npm start
 ```
 
-2. En tu dispositivo móvil, abre el navegador y ve a:
-```
-http://TU_IP:3000
-```
-
-Por ejemplo: `http://192.168.1.100:3000`
+No hay contraseña: cualquiera en esa red podrá controlar las luces. Con `PORT=8080 npm start` cambias el puerto.
 
 ## 🎨 Efectos Disponibles
 
@@ -314,7 +305,6 @@ skydimo-web/
 ├── skydimo-web.service          # Servicio systemd para auto-inicio
 ├── install.sh                   # Script de instalación principal
 ├── install-tools.sh             # Instalador de herramientas de selección (slop/scrot)
-├── INSTALL_REQUIREMENTS.md      # Requisitos de instalación
 ├── CHANGELOG.md                 # Historial de cambios
 └── README.md                    # Este archivo
 ```
@@ -344,9 +334,9 @@ El proyecto usa una **arquitectura unificada**:
 ## 🐛 Solución de Problemas
 
 ### Los selectores muestran "Cargando..." indefinidamente:
-Esto significa que faltan las dependencias de Python. Instálalas con:
+El servidor no puede ejecutar el controlador de Python. Vuelve a preparar el entorno:
 ```bash
-pip3 install pyserial numpy mss pillow
+./install.sh
 ```
 
 ### Las luces no se encienden:
@@ -363,7 +353,7 @@ sudo usermod -a -G dialout $USER
 
 3. Asegúrate de que pyserial esté instalado:
 ```bash
-python3 -c "import serial; print('pyserial OK')"
+../.venv/bin/python -c "import serial; print('pyserial OK')"
 ```
 
 ### El servicio no inicia:
@@ -372,12 +362,9 @@ sudo journalctl -u skydimo-web -n 50 --no-pager
 ```
 
 ### No puedo acceder desde otro dispositivo:
-1. Verifica que el firewall permita el puerto 3000:
-```bash
-sudo ufw allow 3000
-```
-
-2. Asegúrate de estar en la misma red WiFi
+1. Inicia el servidor con `HOST=0.0.0.0 npm start`
+2. Verifica que el firewall permita el puerto 3000: `sudo ufw allow 3000`
+3. Asegúrate de estar en la misma red WiFi
 
 ### Los efectos de audio no funcionan:
 1. Verifica que PulseAudio esté corriendo:

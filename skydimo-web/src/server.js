@@ -3,15 +3,18 @@ const http = require('http');
 const socketIo = require('socket.io');
 const fs = require('fs');
 const path = require('path');
-const { spawn, execSync } = require('child_process');
-const cors = require('cors');
+const { spawn, execFileSync } = require('child_process');
 
 const app = express();
 const server = http.createServer(app);
 const io = socketIo(server);
 
 // Configuración
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+// Solo esta computadora. Para abrirlo a la red local: HOST=0.0.0.0 npm start
+const HOST = process.env.HOST || '127.0.0.1';
+// Python del entorno del proyecto: no hace falta activarlo
+const PYTHON = path.join(__dirname, '../../.venv/bin/python');
 const CONTROLLER_SCRIPT = path.join(__dirname, '../skydimo_controller.py');
 
 // Estado global
@@ -26,7 +29,6 @@ let selectedMonitor = 1;
 let selectedAudioSource = null;
 
 // Middleware
-app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
 
@@ -37,7 +39,7 @@ app.use(express.static(path.join(__dirname, '../public')));
  */
 function runPythonCommand(args) {
     try {
-        const result = execSync(`python3 ${CONTROLLER_SCRIPT} ${args.join(' ')}`, {
+        const result = execFileSync(PYTHON, [CONTROLLER_SCRIPT, ...args], {
             encoding: 'utf8',
             timeout: 5000
         });
@@ -154,7 +156,7 @@ function startEffectImmediate(mode, params = {}) {
 
     console.log('Iniciando efecto:', mode, args);
 
-    currentProcess = spawn('python3', [CONTROLLER_SCRIPT, ...args]);
+    currentProcess = spawn(PYTHON, [CONTROLLER_SCRIPT, ...args]);
 
     currentProcess.stdout.on('data', (data) => {
         console.log(`[Python] ${data}`);
@@ -352,7 +354,7 @@ app.post('/api/lights/off', (req, res) => {
             '--mode', 'off'
         ];
 
-        const offProcess = spawn('python3', [CONTROLLER_SCRIPT, ...args]);
+        const offProcess = spawn(PYTHON, [CONTROLLER_SCRIPT, ...args]);
 
         offProcess.on('close', () => {
             console.log('✓ Luces apagadas');
@@ -486,7 +488,7 @@ app.post('/api/effects/ambient/custom', requirePort, async (req, res) => {
     try {
         // Ejecutar script de selección de área
         const scriptPath = path.join(__dirname, '../../select_screen_area.py');
-        const selectProcess = spawn('python3', [scriptPath]);
+        const selectProcess = spawn(PYTHON, [scriptPath]);
 
         let stdout = '';
         let stderr = '';
@@ -567,7 +569,19 @@ io.on('connection', (socket) => {
 
 // ==================== INICIAR SERVIDOR ====================
 
-server.listen(PORT, () => {
+if (!fs.existsSync(PYTHON)) {
+    console.error(`Falta el entorno de Python: ${PYTHON}`);
+    console.error('Créalo con ./install.sh desde skydimo-web');
+    process.exit(1);
+}
+
+server.on('error', (error) => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    console.error(`El puerto ${PORT} ya está en uso. ¿Hay otro servidor de Skydimo abierto?`);
+    process.exit(1);
+});
+
+server.listen(PORT, HOST, () => {
     console.log('='.repeat(70));
     console.log('SKYDIMO WEB CONTROL V2');
     console.log('='.repeat(70));

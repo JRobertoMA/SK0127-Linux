@@ -15,9 +15,10 @@ python3 -m venv .venv
 cd skydimo-web && npm install
 
 # Servidor web (http://localhost:3000)
-npm start        # node src/server.js
+npm start        # node src/server.js; acepta PORT y HOST (por defecto 127.0.0.1)
 npm run dev      # con nodemon
 
+# Lo que sigue supone el entorno activado
 # Pruebas (desde skydimo-web/; no necesitan las luces)
 python3 -m unittest discover -s tests
 python3 -m unittest tests.test_ports.PortsTest.test_numeros_intercambiados   # una sola
@@ -30,16 +31,16 @@ python3 skydimo_controller.py --mode audio_vu --audio-source <fuente>.monitor
 python3 skydimo_controller.py --mode ambient --monitor 1
 ```
 
-**Entorno de Python.** El proyecto usa su propio venv en `.venv/` (raíz). VS Code lo activa solo en cada terminal nueva (`.vscode/settings.json`); en otra terminal, `source .venv/bin/activate`. `server.js` invoca `python3` a secas, así que `npm start` necesita el entorno activado. Los comandos que ejecuta Claude no pasan por esa activación: usa la ruta absoluta de `.venv/bin/python` (con `../.venv/bin/python`, Python 3.14 emite avisos porque la ruta contiene `..`).
+**Entorno de Python.** El proyecto usa su propio venv en `.venv/` (raíz). VS Code lo activa solo en cada terminal nueva (`.vscode/settings.json`); en otra terminal, `source .venv/bin/activate`. `server.js` usa siempre `.venv/bin/python`, así que `npm start` no necesita activarlo. Los comandos que ejecuta Claude no pasan por esa activación: usa la ruta absoluta de `.venv/bin/python` (con `../.venv/bin/python`, Python 3.14 emite avisos porque la ruta contiene `..`).
 
-`install.sh` (instala dependencias y, opcionalmente, el servicio systemd) e `install-tools.sh` (`slop`/`scrot`/`xdotool`) son interactivos. `skydimo-web.service` tiene rutas absolutas y usuario fijos, y no define `DISPLAY`, que `mss` necesita para el modo ambient.
+`install.sh` (prepara `.venv` y `node_modules`) e `install-tools.sh` (`slop`/`scrot`/`xdotool`) son interactivos. `skydimo-web.service` no funciona: apunta a `/usr/bin/node`, que no existe (Node viene de nvm), y no define `DISPLAY`, que `mss` necesita para el modo ambient.
 
 El audio requiere `parec` y `pactl` (PulseAudio o compatible). El acceso al puerto serial requiere pertenecer al grupo `dialout`.
 
 ## Arquitectura
 
 ```
-public/app.js ──REST + Socket.IO──> src/server.js ──spawn(python3)──> skydimo_controller.py ──serial──> LEDs
+public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)──> skydimo_controller.py ──serial──> LEDs
 ```
 
 - **Un proceso Python por efecto.** `server.js` guarda el estado en variables globales en memoria (puerto, monitor, fuente de audio, brillo, color, efecto). No hay canal de comunicación con un efecto en marcha: cambiar el brillo o el color mata el proceso y lanza otro con nuevos parámetros CLI.
@@ -74,5 +75,3 @@ Los scripts de consola originales y el servidor antiguo (`server-old.js`) están
 - `skydimo_controller.py` no captura SIGTERM, así que al detener un efecto no se ejecuta `disconnect()` ni se envía la trama de apagado. Solo `/api/lights/off` la envía, lanzando un proceso con `--mode off`.
 - Al arrancar, `server.js` usa `sources[1].name` como fuente de audio, lo que lanza una excepción si solo hay una fuente `.monitor`.
 - Cambiar el brillo durante un ambient con área personalizada pierde el área: `updateBrightness` no la reenvía y se captura el monitor completo.
-- El puerto 3000 está fijo en `server.js`; la variable `PORT` del servicio systemd no tiene efecto.
-- La dependencia npm `serialport` no se usa; todo el acceso serial se hace desde Python.
