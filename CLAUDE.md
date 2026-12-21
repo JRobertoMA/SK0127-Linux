@@ -66,7 +66,7 @@ El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC Ace
 
 ### Hardware y protocolo
 
-- Serial a 115200 baudios. Cada trama es `b'Ada\x00\x00' + bytes([65])` seguida de 65 tripletas RGB.
+- Serial a 115200 baudios. Cada trama es `b'Ada\x00\x00' + bytes([65])` seguida de 65 tripletas RGB. Los dos bytes tras `Ada\x00` son la cantidad de LEDs, y debe ser 65: con 64, como envía OpenRGB, el último LED (abajo a la izquierda) no se actualiza (comprobado con las luces).
 - Las luces se apagan a los pocos segundos si no reciben tramas: un efecto sin animación debe reenviarlas (`KEEPALIVE_SECONDS`).
 - Orden de los LEDs en la trama: la tira sube por la derecha (17), cruza la parte superior de derecha a izquierda (31) y baja por la izquierda (17). Comprobado con las luces; OpenRGB lo describe igual.
 
