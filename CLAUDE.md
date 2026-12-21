@@ -50,6 +50,7 @@ public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)─�
 - **El estado se difunde** con el evento `status` de Socket.IO (siempre mediante `getStatus()`/`emitStatus()`); la salida de Python se reenvía a la interfaz con el evento `log`.
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
 
+- **Superposición de ambient.** `ambient_overlay.py` (GTK, con `/usr/bin/python3`: el `.venv` no trae GTK) dibuja en pantalla la zona de cada LED y su color. La abre el propio efecto ambient al recibir `{"overlay": true}` y recibe por stdin las zonas de `ambient_cells()` y los colores. Las muestras van fuera de las franjas capturadas (`DEPTH`) para no alterar lo que se mide.
 - **Audio.** `audio_analysis.py` calcula niveles suavizados y un reloj de pulsos (`beat`, `pulse`, `period`) a partir del tempo; `audio_effects.py` dibuja. Los efectos deben moverse con el tiempo (`DT`) o el pulso, no con el volumen de un bloque: así era antes y se veían acelerados y sin ritmo. `PATH` recorre los LEDs en orden físico; `HEIGHT` y `DISTANCE` dan su posición.
 
 Para añadir un efecto de audio: una clase `Effect` en `audio_effects.py` y su entrada en `EFFECTS`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón con `data-effect` y `data-mode` en `public/index.html`.

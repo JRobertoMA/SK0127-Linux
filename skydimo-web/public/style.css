@@ -154,6 +154,23 @@ body {
     outline-offset: 3px;
 }
 
+.btn-overlay {
+    width: 100%;
+    margin-top: 12px;
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.btn-overlay[aria-pressed="true"] {
+    outline: 2px solid var(--text-primary);
+}
+
+.hint {
+    margin: 6px 0 0;
+    font-size: 0.85em;
+    color: var(--text-secondary);
+}
+
 .ambient-buttons {
     display: grid;
     grid-template-columns: 1fr 1fr;

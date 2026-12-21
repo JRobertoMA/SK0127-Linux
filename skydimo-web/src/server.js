@@ -26,6 +26,7 @@ const CONTROLLER_SCRIPT = path.join(__dirname, '../skydimo_controller.py');
 let activeEffect = null;   // { mode, params } pedido por el usuario
 let resumeEffect = null;   // Efecto que se retoma al reconectar las luces
 let currentProcess = null; // { child, effect, closed, stopping } en marcha
+let ambientOverlay = false; // Mostrar en pantalla de dónde sale cada color
 let currentBrightness = 1.0;
 let currentColor = { r: 255, g: 0, b: 0 };
 let selectedPort = null; // null mientras las luces no estén conectadas
@@ -60,6 +61,7 @@ function getStatus() {
         effect: activeEffect ? activeEffect.mode : null,
         area: (activeEffect && activeEffect.params.area) || null,
         lightsOn: activeEffect !== null,
+        overlay: ambientOverlay,
         brightness: currentBrightness,
         color: currentColor,
         connected: selectedPort !== null,
@@ -244,6 +246,10 @@ function spawnEffect(effect) {
 
     if (params.monitor !== undefined) {
         args.push('--monitor', params.monitor);
+    }
+
+    if (mode === 'ambient' && ambientOverlay) {
+        args.push('--overlay');
     }
 
     if (params.area) {
@@ -464,6 +470,23 @@ app.post('/api/effects/ambient', requirePort, (req, res) => {
     startEffect('ambient', params);
 
     res.json({ success: true, effect: 'ambient', monitor: params.monitor, area: area });
+});
+
+// Mostrar u ocultar la superposición de ambient (se recuerda para el próximo)
+app.post('/api/effects/ambient/overlay', (req, res) => {
+    const { enabled } = req.body;
+
+    if (typeof enabled !== 'boolean') {
+        return res.status(400).json({ error: 'enabled debe ser true o false' });
+    }
+
+    ambientOverlay = enabled;
+    if (activeEffect && activeEffect.mode === 'ambient') {
+        sendCommand({ overlay: enabled });
+    }
+    emitStatus();
+
+    res.json({ success: true, overlay: enabled });
 });
 
 // Modo ambient con selección de área

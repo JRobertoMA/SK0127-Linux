@@ -11,6 +11,8 @@ const btnAmbient = document.getElementById('btnAmbient');
 const btnAmbientCustom = document.getElementById('btnAmbientCustom');
 const ambientInfo = document.getElementById('ambientInfo');
 const ambientAreaText = document.getElementById('ambientAreaText');
+const btnOverlay = document.getElementById('btnOverlay');
+const overlayText = document.getElementById('overlayText');
 const btnSetColor = document.getElementById('btnSetColor');
 const colorPicker = document.getElementById('colorPicker');
 const brightnessSlider = document.getElementById('brightnessSlider');
@@ -193,6 +195,9 @@ function updateUI() {
     setActive(btnAmbient, isAmbient && !area);
     setActive(btnAmbientCustom, isAmbient && Boolean(area));
 
+    btnOverlay.setAttribute('aria-pressed', Boolean(currentState.overlay));
+    overlayText.textContent = currentState.overlay ? 'Ocultar superposición' : 'Mostrar superposición';
+
     ambientInfo.style.display = area ? 'block' : 'none';
     if (area) {
         ambientAreaText.textContent = `${area.width}x${area.height} en (${area.left}, ${area.top})`;
@@ -287,6 +292,10 @@ effectButtons.forEach(btn => {
 });
 
 // Botones de modo ambient
+btnOverlay.addEventListener('click', () => {
+    apiCall('/effects/ambient/overlay', 'POST', { enabled: !currentState.overlay });
+});
+
 btnAmbient.addEventListener('click', () => {
     startAmbientMode();
 });

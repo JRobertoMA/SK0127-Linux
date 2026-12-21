@@ -45,6 +45,11 @@ SMOOTHING = 0.4
 REVERSE_LEFT = False
 REVERSE_RIGHT = True
 
+# La superposición usa GTK, que trae el Python del sistema y no el entorno .venv
+OVERLAY_PYTHON = '/usr/bin/python3'
+OVERLAY_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ambient_overlay.py')
+OVERLAY_INTERVAL = 0.1  # segundos entre actualizaciones de sus colores
+
 class PortLostError(Exception):
     """El puerto dejó de responder (por ejemplo, luces desconectadas)"""
 
@@ -65,6 +70,8 @@ class SkydimoCont:
         self.updated = threading.Event()  # llegó una orden de brillo o color
         self.stopping = False
         self.keep_lights = False
+        self.overlay_wanted = False
+        self.overlay = None
 
     # ==================== CONTROL DEL PROCESO ====================
 
@@ -83,7 +90,7 @@ class SkydimoCont:
 
     def listen_commands(self):
         """Lee órdenes JSON de stdin, una por línea: {"brightness": 0.5} o
-        {"color": [r, g, b]}. Si se cierra (el servidor murió), detiene el efecto"""
+        {"color": [r, g, b]} o {"overlay": true}. Si se cierra (el servidor murió), detiene el efecto"""
         def listen():
             # Sin búfer: un hilo bloqueado en sys.stdin impide cerrar Python limpiamente
             with open(0, 'rb', buffering=0, closefd=False) as stdin:
@@ -94,6 +101,8 @@ class SkydimoCont:
                             self.set_brightness(float(command['brightness']))
                         if 'color' in command:
                             self.set_color(*(int(c) for c in command['color']))
+                        if 'overlay' in command:
+                            self.overlay_wanted = bool(command['overlay'])
                     except (ValueError, TypeError) as e:
                         print(f"Orden no válida {line!r}: {e}", file=sys.stderr)
                     self.updated.set()
@@ -123,6 +132,7 @@ class SkydimoCont:
 
     def disconnect(self):
         """Desconectar y limpiar. Devuelve True si se apagaron las luces"""
+        self._stop_overlay()
         if self.parec_process:
             self.parec_process.terminate()
             try:
@@ -248,12 +258,47 @@ class SkydimoCont:
     def ambient_mode(self, monitor_config):
         """Modo ambient - Sincronización con pantalla"""
         print("✓ Modo Ambient: {width}x{height} en ({left}, {top})".format(**monitor_config), file=sys.stderr)
+        cells = ambient_cells(monitor_config['width'], monitor_config['height'])
         with mss.MSS() as sct:
             prev_colors = [(0, 0, 0)] * TOTAL_LEDS
+            last_overlay = 0.0
 
             while True:
                 prev_colors = self._capture_and_process(sct, monitor_config, prev_colors)
                 self.send_colors(prev_colors)
+                if time.monotonic() - last_overlay >= OVERLAY_INTERVAL:
+                    self._update_overlay(monitor_config, cells, prev_colors)
+                    last_overlay = time.monotonic()
+
+    def _update_overlay(self, area, cells, colors):
+        """Abre, actualiza o cierra la superposición según se haya pedido"""
+        if not self.overlay_wanted:
+            self._stop_overlay()
+            return
+        try:
+            if not self.overlay:
+                self.overlay = subprocess.Popen([OVERLAY_PYTHON, OVERLAY_SCRIPT],
+                                                stdin=subprocess.PIPE, text=True)
+                area = {k: area[k] for k in ('left', 'top', 'width', 'height')}
+                print(json.dumps({'area': area, 'cells': cells, 'zones': AMBIENT_ZONES, 'depth': DEPTH}),
+                      file=self.overlay.stdin, flush=True)
+                print("✓ Superposición visible", file=sys.stderr)
+            print(json.dumps({'colors': colors}), file=self.overlay.stdin, flush=True)
+        except OSError as e:
+            print(f"ERROR: No se pudo mostrar la superposición: {e}", file=sys.stderr)
+            self.overlay_wanted = False
+            self._stop_overlay()
+
+    def _stop_overlay(self):
+        if not self.overlay:
+            return
+        overlay, self.overlay = self.overlay, None
+        try:
+            overlay.stdin.close()
+            overlay.wait(timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            overlay.kill()
+        print("✓ Superposición oculta", file=sys.stderr)
 
     def _capture_and_process(self, sct, monitor, prev_colors):
         """Captura y procesa pantalla"""
@@ -303,6 +348,28 @@ class SkydimoCont:
 
 
 # ==================== FUNCIONES AUXILIARES ====================
+
+def ambient_cells(width, height):
+    """Zona de la pantalla [x, y, ancho, alto] de la que sale cada LED, en el
+    orden de la trama. Sigue los mismos recortes y giros que _capture_and_process"""
+    def split(x, y, w, h, count, vertical):
+        size = (h if vertical else w) / count
+        return [[x, round(y + i * size), w, round(y + (i + 1) * size) - round(y + i * size)] if vertical
+                else [round(x + i * size), y, round(x + (i + 1) * size) - round(x + i * size), h]
+                for i in range(count)]
+
+    left = split(0, 0, DEPTH, height, LEDS_IZQ, True)
+    top = split(0, 0, width, DEPTH, LEDS_TOP, False)[::-1]
+    right = split(width - DEPTH, 0, DEPTH, height, LEDS_DER, True)
+    if REVERSE_LEFT:
+        left.reverse()
+    if REVERSE_RIGHT:
+        right.reverse()
+    return right + top + left
+
+
+AMBIENT_ZONES = ['right'] * LEDS_DER + ['top'] * LEDS_TOP + ['left'] * LEDS_IZQ
+
 
 def list_monitors():
     """Lista todos los monitores disponibles"""
@@ -373,6 +440,7 @@ def run_mode(controller, args):
         else:
             with mss.MSS() as sct:
                 monitor_config = sct.monitors[args.monitor]
+        controller.overlay_wanted = args.overlay
         controller.ambient_mode(monitor_config)
 
     # 'off' no hace nada más: disconnect() apaga las luces
@@ -409,6 +477,8 @@ def main():
     parser.add_argument('--area-width', type=int, default=0)
     parser.add_argument('--area-height', type=int, default=0)
 
+    parser.add_argument('--overlay', action='store_true',
+                        help='Ambient: mostrar en pantalla de dónde sale cada color')
     parser.add_argument('--stdin-control', action='store_true',
                         help='Recibir cambios de brillo y color por stdin')
 
