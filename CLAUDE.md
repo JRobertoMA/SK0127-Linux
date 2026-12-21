@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Control de luces LED Skydimo SK0127 (65 LEDs, chip CH340) en Linux. El código, los comentarios, los logs y la interfaz están en español.
+
+## Comandos
+
+No hay tests, linter ni paso de build.
+
+```bash
+# Dependencias (una sola vez, desde la raíz)
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cd skydimo-web && npm install
+
+# Servidor web (http://localhost:3000)
+npm start        # node src/server.js
+npm run dev      # con nodemon
+
+# Probar el controlador sin el servidor (desde skydimo-web/)
+python3 skydimo_controller.py --list-ports      # también --list-monitors, --list-audio
+python3 skydimo_controller.py --port /dev/ttyUSB0 --mode static --color-r 255 --color-g 0 --color-b 0
+python3 skydimo_controller.py --port /dev/ttyUSB0 --mode audio_vu --audio-source <fuente>.monitor
+python3 skydimo_controller.py --port /dev/ttyUSB0 --mode ambient --monitor 1
+```
+
+**Entorno de Python.** El proyecto usa su propio venv en `.venv/` (raíz). VS Code lo activa solo en cada terminal nueva (`.vscode/settings.json`); en otra terminal, `source .venv/bin/activate`. `server.js` invoca `python3` a secas, así que `npm start` necesita el entorno activado. Los comandos que ejecuta Claude no pasan por esa activación: usa la ruta absoluta de `.venv/bin/python` (con `../.venv/bin/python`, Python 3.14 emite avisos porque la ruta contiene `..`).
+
+`install.sh` (instala dependencias y, opcionalmente, el servicio systemd) e `install-tools.sh` (`slop`/`scrot`/`xdotool`) son interactivos. `skydimo-web.service` tiene rutas absolutas y usuario fijos, y no define `DISPLAY`, que `mss` necesita para el modo ambient.
+
+El audio requiere `parec` y `pactl` (PulseAudio o compatible). El acceso al puerto serial requiere pertenecer al grupo `dialout`.
+
+## Arquitectura
+
+```
+public/app.js ──REST + Socket.IO──> src/server.js ──spawn(python3)──> skydimo_controller.py ──serial──> LEDs
+```
+
+- **Un proceso Python por efecto.** `server.js` guarda el estado en variables globales en memoria (puerto, monitor, fuente de audio, brillo, color, efecto). No hay canal de comunicación con un efecto en marcha: cambiar el brillo o el color mata el proceso y lanza otro con nuevos parámetros CLI.
+- **stdout frente a stderr en Python.** Los comandos `--list-*` y `select_screen_area.py` imprimen JSON en stdout, que Node parsea. Cualquier mensaje para humanos debe ir a stderr, o se rompe el parseo.
+- **El estado se difunde** con el evento `status` de Socket.IO; la salida de Python se reenvía a la interfaz con el evento `log`.
+- **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
+
+Para añadir un efecto de audio hay que tocar: el método en `SkydimoCont`, `choices` de `--mode` y `effect_map` en `main()` de `skydimo_controller.py`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón `data-effect` en `public/index.html`.
+
+### Hardware y protocolo
+
+- Serial a 115200 baudios. Cada trama es `b'Ada\x00\x00' + bytes([65])` seguida de 65 tripletas RGB.
+- Orden de los LEDs en la trama: derecha (17, de arriba abajo), superior (31, de derecha a izquierda), izquierda (17, de abajo arriba).
+
+### Histórico
+
+Los scripts de consola originales y el servidor antiguo (`server-old.js`) están fuera del repositorio, en `../skydimo_historico/`. Nada de este proyecto depende de ellos.
+
+## Discrepancias conocidas
+
+- La documentación está desfasada: `README.md` y `CHANGELOG.md` mencionan `/api/effects/ambient/primary` y `/all`, pero `server.js` solo expone `POST /api/effects/ambient` (con `monitor` y `area` opcionales) y `/api/effects/ambient/custom`.
+- `app.js` compara `effect` con los nombres antiguos (`effect_N`, `ambient_primary`, `ambient_all`, `ambient_custom`), mientras que `server.js` emite `audio_vu`, `ambient`, etc. Por eso no se resalta el botón del efecto activo.
+- `skydimo_controller.py` no captura SIGTERM, así que al detener un efecto no se ejecuta `disconnect()` ni se envía la trama de apagado. Solo `/api/lights/off` la envía, lanzando un proceso con `--mode off`.
+- Al arrancar, `server.js` usa `sources[1].name` como fuente de audio, lo que lanza una excepción si solo hay una fuente `.monitor`.
+- Cambiar el brillo durante un ambient con área personalizada pierde el área: `updateBrightness` no la reenvía y se captura el monitor completo.
+- El puerto 3000 está fijo en `server.js`; la variable `PORT` del servicio systemd no tiene efecto.
+- La dependencia npm `serialport` no se usa; todo el acceso serial se hace desde Python.

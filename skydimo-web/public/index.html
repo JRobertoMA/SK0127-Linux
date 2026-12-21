@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skydimo Control</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🎨 Skydimo Control</h1>
+            <div class="status-indicator">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Desconectado</span>
+            </div>
+        </header>
+
+        <!-- Main Controls -->
+        <main class="main-content">
+            <!-- Configuración -->
+            <section class="control-section config-section">
+                <h2>⚙️ Configuración</h2>
+                <div class="config-grid">
+                    <div class="config-item">
+                        <label for="portSelect">
+                            <span class="icon">🔌</span>
+                            Puerto USB:
+                        </label>
+                        <select id="portSelect" class="config-select">
+                            <option value="">Cargando...</option>
+                        </select>
+                    </div>
+
+                    <div class="config-item">
+                        <label for="monitorSelect">
+                            <span class="icon">🖥️</span>
+                            Monitor:
+                        </label>
+                        <select id="monitorSelect" class="config-select">
+                            <option value="">Cargando...</option>
+                        </select>
+                    </div>
+
+                    <div class="config-item">
+                        <label for="audioSelect">
+                            <span class="icon">🎵</span>
+                            Audio:
+                        </label>
+                        <select id="audioSelect" class="config-select">
+                            <option value="">Cargando...</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Power & Brightness -->
+            <section class="control-section">
+                <h2>Control Principal</h2>
+                <div class="power-controls">
+                    <button class="btn btn-power" id="btnPower">
+                        <span class="icon">💡</span>
+                        <span id="powerText">Encender</span>
+                    </button>
+                    <button class="btn btn-danger" id="btnOff">
+                        <span class="icon">⚫</span>
+                        Apagar
+                    </button>
+                </div>
+
+                <div class="brightness-control">
+                    <label for="brightnessSlider">
+                        <span class="icon">☀️</span>
+                        Brillo: <span id="brightnessValue">100%</span>
+                    </label>
+                    <input type="range" id="brightnessSlider" min="10" max="100" value="100">
+                </div>
+            </section>
+
+            <!-- Color Picker -->
+            <section class="control-section">
+                <h2>Color Estático</h2>
+                <div class="color-picker-container">
+                    <input type="color" id="colorPicker" value="#ff0000">
+                    <button class="btn btn-primary" id="btnSetColor">
+                        <span class="icon">🎨</span>
+                        Aplicar Color
+                    </button>
+                </div>
+
+                <div class="preset-colors">
+                    <button class="color-btn" style="background: #ff0000" data-color="#ff0000"></button>
+                    <button class="color-btn" style="background: #00ff00" data-color="#00ff00"></button>
+                    <button class="color-btn" style="background: #0000ff" data-color="#0000ff"></button>
+                    <button class="color-btn" style="background: #ffff00" data-color="#ffff00"></button>
+                    <button class="color-btn" style="background: #00ffff" data-color="#00ffff"></button>
+                    <button class="color-btn" style="background: #ff00ff" data-color="#ff00ff"></button>
+                    <button class="color-btn" style="background: #ffffff" data-color="#ffffff"></button>
+                    <button class="color-btn" style="background: #ff8800" data-color="#ff8800"></button>
+                </div>
+            </section>
+
+            <!-- Audio Effects -->
+            <section class="control-section">
+                <h2>🎵 Efectos de Audio</h2>
+                <div class="effects-grid">
+                    <button class="effect-btn" data-effect="1">
+                        <span class="effect-icon">📊</span>
+                        <span class="effect-name">VU Meter</span>
+                    </button>
+                    <button class="effect-btn" data-effect="2">
+                        <span class="effect-icon">🌈</span>
+                        <span class="effect-name">Visualizer</span>
+                    </button>
+                    <button class="effect-btn" data-effect="3">
+                        <span class="effect-icon">🎉</span>
+                        <span class="effect-name">Party</span>
+                    </button>
+                    <button class="effect-btn" data-effect="4">
+                        <span class="effect-icon">⭐</span>
+                        <span class="effect-name">Star</span>
+                    </button>
+                    <button class="effect-btn" data-effect="5">
+                        <span class="effect-icon">🎶</span>
+                        <span class="effect-name">Sync</span>
+                    </button>
+                    <button class="effect-btn" data-effect="6">
+                        <span class="effect-icon">〰️</span>
+                        <span class="effect-name">Sine</span>
+                    </button>
+                    <button class="effect-btn" data-effect="7">
+                        <span class="effect-icon">🫧</span>
+                        <span class="effect-name">Bubbles</span>
+                    </button>
+                    <button class="effect-btn" data-effect="8">
+                        <span class="effect-icon">⭕</span>
+                        <span class="effect-name">Circles</span>
+                    </button>
+                    <button class="effect-btn" data-effect="9">
+                        <span class="effect-icon">💓</span>
+                        <span class="effect-name">Pulse</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Ambient Mode -->
+            <section class="control-section">
+                <h2>🖥️ Modo Ambient</h2>
+                <p class="help-text">Sincroniza las luces con los colores de los bordes de tu pantalla</p>
+
+                <div class="ambient-buttons">
+                    <button class="btn btn-ambient" id="btnAmbient">
+                        <span class="icon">🖥️</span>
+                        <span>Iniciar Ambient</span>
+                    </button>
+                    <button class="btn btn-ambient-custom" id="btnAmbientCustom">
+                        <span class="icon">✂️</span>
+                        <span>Área Personalizada</span>
+                    </button>
+                </div>
+
+                <div class="ambient-info" id="ambientInfo" style="display: none;">
+                    <p class="info-text">
+                        <strong>Área actual:</strong> <span id="ambientAreaText">-</span>
+                    </p>
+                </div>
+            </section>
+
+            <!-- Status Log -->
+            <section class="control-section log-section">
+                <h2>📋 Registro</h2>
+                <div class="log-container" id="logContainer">
+                    <div class="log-message">Sistema iniciado</div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Skydimo LED Control v1.0 | Node.js + Python</p>
+        </footer>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
