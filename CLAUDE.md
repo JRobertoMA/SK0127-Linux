@@ -43,12 +43,14 @@ El audio requiere `parec` y `pactl` (PulseAudio o compatible). El acceso al puer
 public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)──> skydimo_controller.py ──serial──> LEDs
 ```
 
-- **Un proceso Python por efecto.** `server.js` guarda el estado en variables globales en memoria (puerto, monitor, fuente de audio, brillo, color, efecto). No hay canal de comunicación con un efecto en marcha: cambiar el brillo o el color mata el proceso y lanza otro con nuevos parámetros CLI.
+- **Un proceso Python por efecto.** `server.js` guarda en memoria el efecto pedido (`activeEffect`) y el proceso en marcha (`currentProcess`). Los cambios de efecto pasan por `enqueue()`: cada uno espera a que el anterior suelte el puerto y, si se piden varios seguidos, solo arranca el último.
+- **Brillo y color en marcha.** Con `--stdin-control`, el efecto lee órdenes JSON por stdin (`{"brightness": 0.5}`, `{"color": [r, g, b]}`), sin reiniciarse. Si stdin se cierra, apaga las luces y termina.
+- **Señales del controlador.** `SIGTERM`/`SIGINT` apagan las luces al salir; `SIGUSR1` las deja como están, para relevar un efecto por otro sin parpadeo. Código 0: luces apagadas (o relevo); 3: se perdió la conexión, y el servidor retoma el efecto al reconectar.
 - **stdout frente a stderr en Python.** Los comandos `--list-*` y `select_screen_area.py` imprimen JSON en stdout, que Node parsea. Cualquier mensaje para humanos debe ir a stderr, o se rompe el parseo.
 - **El estado se difunde** con el evento `status` de Socket.IO (siempre mediante `getStatus()`/`emitStatus()`); la salida de Python se reenvía a la interfaz con el evento `log`.
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
 
-Para añadir un efecto de audio hay que tocar: el método en `SkydimoCont`, `choices` de `--mode` y `effect_map` en `main()` de `skydimo_controller.py`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón `data-effect` en `public/index.html`.
+Para añadir un efecto de audio hay que tocar: el método en `SkydimoCont`, `choices` de `--mode` y el diccionario de `run_mode()` en `skydimo_controller.py`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón con `data-effect` y `data-mode` en `public/index.html`. El método itera `_audio_frames()`, que entrega silencio cuando no suena nada.
 
 ### Puertos: hay dos CH340 idénticos
 
@@ -72,7 +74,3 @@ Los scripts de consola originales y el servidor antiguo (`server-old.js`) están
 ## Discrepancias conocidas
 
 - La documentación está desfasada: `README.md` y `CHANGELOG.md` mencionan `/api/effects/ambient/primary` y `/all`, pero `server.js` solo expone `POST /api/effects/ambient` (con `monitor` y `area` opcionales) y `/api/effects/ambient/custom`.
-- `app.js` compara `effect` con los nombres antiguos (`effect_N`, `ambient_primary`, `ambient_all`, `ambient_custom`), mientras que `server.js` emite `audio_vu`, `ambient`, etc. Por eso no se resalta el botón del efecto activo.
-- `skydimo_controller.py` no captura SIGTERM, así que al detener un efecto no se ejecuta `disconnect()` ni se envía la trama de apagado. Solo `/api/lights/off` la envía, lanzando un proceso con `--mode off`.
-- Al arrancar, `server.js` usa `sources[1].name` como fuente de audio, lo que lanza una excepción si solo hay una fuente `.monitor`.
-- Cambiar el brillo durante un ambient con área personalizada pierde el área: `updateBrightness` no la reenvía y se captura el monitor completo.

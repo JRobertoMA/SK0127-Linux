@@ -4,7 +4,7 @@ const socketIo = require('socket.io');
 const fs = require('fs');
 const path = require('path');
 const { promisify } = require('util');
-const { spawn, execFile, execFileSync } = require('child_process');
+const { spawn, execFile } = require('child_process');
 
 const execFileAsync = promisify(execFile);
 
@@ -18,19 +18,20 @@ const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 // Python del entorno del proyecto: no hace falta activarlo
 const PYTHON = path.join(__dirname, '../../.venv/bin/python');
+// Código con el que sale el controlador si pierde las luces
+const EXIT_PORT_LOST = 3;
 const CONTROLLER_SCRIPT = path.join(__dirname, '../skydimo_controller.py');
 
 // Estado global
-let currentEffect = null;
-let currentProcess = null;
-let pendingKill = false; // Flag para prevenir inicios concurrentes
-let lightsOn = false;
+let activeEffect = null;   // { mode, params } pedido por el usuario
+let resumeEffect = null;   // Efecto que se retoma al reconectar las luces
+let currentProcess = null; // { child, effect, closed, stopping } en marcha
 let currentBrightness = 1.0;
 let currentColor = { r: 255, g: 0, b: 0 };
 let selectedPort = null; // null mientras las luces no estén conectadas
 let selectedModel = null;
 let selectedMonitor = 1;
-let selectedAudioSource = null;
+let selectedAudioSource = '@DEFAULT_MONITOR@'; // Salida predeterminada del sistema
 
 // Middleware
 app.use(express.json());
@@ -39,15 +40,12 @@ app.use(express.static(path.join(__dirname, '../public')));
 // ==================== FUNCIONES AUXILIARES ====================
 
 /**
- * Ejecuta el script Python y retorna el resultado parseado
+ * Ejecuta el controlador y devuelve el JSON que imprime, o null si falla
  */
-function runPythonCommand(args) {
+async function runPythonCommand(args) {
     try {
-        const result = execFileSync(PYTHON, [CONTROLLER_SCRIPT, ...args], {
-            encoding: 'utf8',
-            timeout: 5000
-        });
-        return JSON.parse(result);
+        const { stdout } = await execFileAsync(PYTHON, [CONTROLLER_SCRIPT, ...args], { timeout: 10000 });
+        return JSON.parse(stdout);
     } catch (error) {
         console.error('Error ejecutando comando Python:', error.message);
         return null;
@@ -59,8 +57,9 @@ function runPythonCommand(args) {
  */
 function getStatus() {
     return {
-        effect: currentEffect,
-        lightsOn: lightsOn,
+        effect: activeEffect ? activeEffect.mode : null,
+        area: (activeEffect && activeEffect.params.area) || null,
+        lightsOn: activeEffect !== null,
         brightness: currentBrightness,
         color: currentColor,
         connected: selectedPort !== null,
@@ -83,18 +82,17 @@ function emitStatus() {
 let portSearch = null;
 function findSkydimoPort() {
     if (!portSearch) {
-        portSearch = execFileAsync(PYTHON, [CONTROLLER_SCRIPT, '--find-port'], { timeout: 10000 })
-            .then(({ stdout }) => JSON.parse(stdout))
-            .catch((error) => {
-                console.error('Error buscando las luces:', error.message);
-                return null;
-            })
+        portSearch = runPythonCommand(['--find-port'])
             .then((found) => {
                 if (found) {
                     selectedPort = found.device;
                     selectedModel = found.model;
                     console.log(`Luces ${found.model} encontradas en ${found.tty} (${found.device})`);
                     emitStatus();
+                    if (resumeEffect) {
+                        console.log(`Retomando efecto: ${resumeEffect.mode}`);
+                        startEffect(resumeEffect.mode, resumeEffect.params);
+                    }
                 }
                 return selectedPort;
             })
@@ -107,16 +105,21 @@ function findSkydimoPort() {
  * Vigila el cable: avisa a los clientes si las luces se desconectan y las busca
  * cuando aparece un dispositivo serie nuevo
  */
+function handleLightsLost() {
+    console.log('Luces desconectadas');
+    resumeEffect = activeEffect || resumeEffect;
+    activeEffect = null;
+    selectedPort = null;
+    searchAttempts = 5; // por si fue un corte momentáneo
+    enqueue(() => stopProcess('SIGTERM'));
+    emitStatus();
+}
+
 let knownDevices = [];
 let searchAttempts = 0;
 function watchPort() {
     if (selectedPort && !fs.existsSync(selectedPort)) {
-        console.log('Luces desconectadas');
-        stopCurrentEffect();
-        currentEffect = null;
-        lightsOn = false;
-        selectedPort = null;
-        emitStatus();
+        handleLightsLost();
     }
 
     const devices = fs.readdirSync('/dev').filter(name => /^tty(USB|ACM)/.test(name));
@@ -146,160 +149,150 @@ async function requirePort(req, res, next) {
 }
 
 /**
- * Detiene el efecto actual sin resetear el estado
+ * Cola de cambios: cada uno espera a que el proceso anterior suelte el puerto
  */
-function stopCurrentEffect(resetState = false) {
-    if (currentProcess) {
-        console.log('Deteniendo efecto actual...');
-        pendingKill = true;
-        currentProcess.kill('SIGTERM');
-        currentProcess = null;
-
-        if (resetState) {
-            currentEffect = null;
-            lightsOn = false;
-        }
-        return true;
-    }
-    return false;
+let queue = Promise.resolve();
+function enqueue(task) {
+    queue = queue.then(task).catch(error => console.error('Error cambiando de efecto:', error));
+    return queue;
 }
 
 /**
- * Inicia un efecto con el script unificado
+ * Inicia un efecto. Si se piden varios seguidos, solo arranca el último
  */
 function startEffect(mode, params = {}) {
-    // Detener sin resetear estado (el nuevo efecto actualizará el estado)
-    stopCurrentEffect(false);
+    const effect = { mode, params };
+    activeEffect = effect;
+    resumeEffect = null;
+    emitStatus();
 
-    // Si hay un proceso siendo terminado, esperar un poco
-    if (pendingKill) {
-        console.log('⏳ Esperando que el proceso anterior termine...');
-        setTimeout(() => {
-            startEffectImmediate(mode, params);
-        }, 150);
-        return;
-    }
-
-    startEffectImmediate(mode, params);
+    enqueue(async () => {
+        if (activeEffect !== effect) return;
+        // SIGUSR1: sale sin apagar las luces, para no parpadear entre efectos
+        await stopProcess('SIGUSR1');
+        if (activeEffect === effect && selectedPort) {
+            spawnEffect(effect);
+        }
+    });
 }
 
 /**
- * Inicia el efecto inmediatamente
+ * Detiene el efecto y apaga las luces
  */
-function startEffectImmediate(mode, params = {}) {
-    if (!selectedPort) {
-        // Las luces se desconectaron mientras terminaba el efecto anterior
-        console.log('No se inicia el efecto: las luces no están conectadas');
-        return;
-    }
+function turnOff() {
+    activeEffect = null;
+    resumeEffect = null;
+    emitStatus();
 
+    return enqueue(async () => {
+        if (activeEffect) return; // se pidió otro efecto mientras tanto
+        // Con código 0, el propio efecto ya apagó las luces al salir
+        if (await stopProcess('SIGTERM') !== 0 && selectedPort) {
+            await runPythonOff();
+        }
+    });
+}
+
+function runPythonOff() {
+    return execFileAsync(PYTHON, [CONTROLLER_SCRIPT, '--port', selectedPort, '--mode', 'off'], { timeout: 10000 })
+        .catch(error => console.error('Error apagando las luces:', error.message));
+}
+
+/**
+ * Detiene el proceso en marcha y espera a que termine. Devuelve su código de
+ * salida, o null si no había ninguno o lo cerró una señal
+ */
+async function stopProcess(signal) {
+    const running = currentProcess;
+    if (!running) return null;
+
+    running.stopping = true;
+    running.child.kill(signal);
+    const timer = setTimeout(() => running.child.kill('SIGKILL'), 3000);
+    const code = await running.closed;
+    clearTimeout(timer);
+    return code;
+}
+
+/**
+ * Envía un cambio de brillo o color al efecto en marcha, sin reiniciarlo
+ */
+function sendCommand(command) {
+    if (currentProcess && !currentProcess.stopping) {
+        currentProcess.child.stdin.write(JSON.stringify(command) + '\n');
+    }
+}
+
+/**
+ * Lanza el proceso de un efecto
+ */
+function spawnEffect(effect) {
+    const { mode, params } = effect;
     const args = [
         '--port', selectedPort,
-        '--brightness', currentBrightness.toString(),
-        '--mode', mode
+        '--stdin-control',
+        '--mode', mode,
+        '--brightness', currentBrightness,
+        '--color-r', currentColor.r,
+        '--color-g', currentColor.g,
+        '--color-b', currentColor.b
     ];
-
-    // Agregar parámetros específicos del modo
-    if (params.color) {
-        args.push('--color-r', params.color.r.toString());
-        args.push('--color-g', params.color.g.toString());
-        args.push('--color-b', params.color.b.toString());
-    }
 
     if (params.audioSource) {
         args.push('--audio-source', params.audioSource);
     }
 
     if (params.monitor !== undefined) {
-        args.push('--monitor', params.monitor.toString());
+        args.push('--monitor', params.monitor);
     }
 
     if (params.area) {
-        args.push('--area-left', params.area.left.toString());
-        args.push('--area-top', params.area.top.toString());
-        args.push('--area-width', params.area.width.toString());
-        args.push('--area-height', params.area.height.toString());
+        args.push('--area-left', params.area.left);
+        args.push('--area-top', params.area.top);
+        args.push('--area-width', params.area.width);
+        args.push('--area-height', params.area.height);
     }
 
-    console.log('Iniciando efecto:', mode, args);
+    console.log('Iniciando efecto:', args.join(' '));
 
-    currentProcess = spawn(PYTHON, [CONTROLLER_SCRIPT, ...args]);
+    const child = spawn(PYTHON, [CONTROLLER_SCRIPT, ...args.map(String)]);
+    const running = { child, effect, stopping: false };
+    currentProcess = running;
 
-    currentProcess.stdout.on('data', (data) => {
-        console.log(`[Python] ${data}`);
-        io.emit('log', data.toString());
-    });
-
-    currentProcess.stderr.on('data', (data) => {
-        console.log(`[Python] ${data}`);
-        io.emit('log', data.toString());
-    });
-
-    currentProcess.on('close', (code) => {
-        console.log(`Efecto terminado con código ${code}`);
-
-        // Limpiar flag de pending kill
-        pendingKill = false;
-
-        // Solo resetear estado si el proceso terminó inesperadamente (código !== null)
-        // Si code es null, significa que lo matamos con SIGTERM nosotros mismos
-        if (code !== null && code !== 0) {
-            console.log('⚠️ Proceso terminó inesperadamente, reseteando estado');
-            currentProcess = null;
-            currentEffect = null;
-            lightsOn = false;
-            emitStatus();
-        } else {
-            // Solo limpiar la referencia al proceso
-            currentProcess = null;
-        }
-    });
-
-    currentEffect = mode;
-    lightsOn = true;
-
-    emitStatus();
-}
-
-/**
- * Actualiza brillo del efecto activo
- */
-function updateBrightness(newBrightness) {
-    currentBrightness = Math.max(0.1, Math.min(1.0, newBrightness));
-
-    // Si hay un efecto corriendo, reiniciarlo con el nuevo brillo
-    if (currentEffect && currentProcess) {
-        const effect = currentEffect;
-        const params = {
-            audioSource: selectedAudioSource,
-            monitor: selectedMonitor,
-            color: currentColor
-        };
-        startEffect(effect, params);
+    for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (data) => {
+            console.log(`[Python] ${data}`);
+            io.emit('log', data.toString());
+        });
     }
-}
+    // El proceso puede cerrarse justo al enviarle una orden
+    child.stdin.on('error', () => {});
+    child.on('error', error => console.error('Error ejecutando el efecto:', error.message));
 
-/**
- * Actualiza color del efecto activo (solo para modos que lo soporten)
- */
-function updateColor(r, g, b) {
-    currentColor = { r, g, b };
+    running.closed = new Promise((resolve) => {
+        child.on('close', (code) => {
+            console.log(`Efecto ${mode} terminado con código ${code}`);
+            if (currentProcess === running) currentProcess = null;
+            resolve(code);
 
-    // Si es un efecto de color estático o pulse, actualizar
-    if (currentEffect === 'static' || currentEffect === 'audio_pulse') {
-        const params = {
-            audioSource: selectedAudioSource,
-            color: currentColor
-        };
-        startEffect(currentEffect, params);
-    }
+            // Terminó por su cuenta y no hay otro pedido
+            if (!running.stopping && activeEffect === effect) {
+                if (code === EXIT_PORT_LOST || !fs.existsSync(selectedPort)) {
+                    handleLightsLost();
+                } else {
+                    activeEffect = null;
+                    emitStatus();
+                }
+            }
+        });
+    });
 }
 
 // ==================== API REST ====================
 
 // Listar puertos USB disponibles
-app.get('/api/ports', (req, res) => {
-    const ports = runPythonCommand(['--list-ports']);
+app.get('/api/ports', async (req, res) => {
+    const ports = await runPythonCommand(['--list-ports']);
     if (ports) {
         res.json(ports);
     } else {
@@ -308,8 +301,8 @@ app.get('/api/ports', (req, res) => {
 });
 
 // Listar monitores disponibles
-app.get('/api/monitors', (req, res) => {
-    const monitors = runPythonCommand(['--list-monitors']);
+app.get('/api/monitors', async (req, res) => {
+    const monitors = await runPythonCommand(['--list-monitors']);
     if (monitors) {
         res.json(monitors);
     } else {
@@ -318,8 +311,8 @@ app.get('/api/monitors', (req, res) => {
 });
 
 // Listar fuentes de audio disponibles
-app.get('/api/audio-sources', (req, res) => {
-    const sources = runPythonCommand(['--list-audio']);
+app.get('/api/audio-sources', async (req, res) => {
+    const sources = await runPythonCommand(['--list-audio']);
     if (sources) {
         res.json(sources);
     } else {
@@ -333,7 +326,7 @@ app.get('/api/status', (req, res) => {
 });
 
 // Configuración - Seleccionar puerto
-app.post('/api/config/port', (req, res) => {
+app.post('/api/config/port', async (req, res) => {
     const { port } = req.body;
 
     if (!port) {
@@ -341,7 +334,7 @@ app.post('/api/config/port', (req, res) => {
     }
 
     // Solo se aceptan puertos listados: así no se puede elegir uno excluido
-    const ports = runPythonCommand(['--list-ports']);
+    const ports = await runPythonCommand(['--list-ports']);
     const match = ports && ports.find(p => p.device === port || p.tty === port);
 
     if (!match) {
@@ -386,34 +379,7 @@ app.post('/api/config/audio-source', (req, res) => {
 
 // Apagar luces
 app.post('/api/lights/off', (req, res) => {
-    console.log('Apagando luces y limpiando estado...');
-
-    // Detener efecto actual y resetear estado
-    stopCurrentEffect(true);
-
-    if (selectedPort) {
-        // Enviar comando de apagado
-        const args = [
-            '--port', selectedPort,
-            '--brightness', '1',
-            '--mode', 'off'
-        ];
-
-        const offProcess = spawn(PYTHON, [CONTROLLER_SCRIPT, ...args]);
-
-        offProcess.on('close', () => {
-            console.log('✓ Luces apagadas');
-        });
-    }
-
-    // Resetear estado completo
-    currentEffect = null;
-    lightsOn = false;
-    currentProcess = null;
-
-    // Emitir estado actualizado
-    emitStatus();
-
+    turnOff();
     res.json({ success: true });
 });
 
@@ -431,25 +397,12 @@ app.post('/api/lights/color', requirePort, (req, res) => {
         b: Math.max(0, Math.min(255, b))
     };
 
-    console.log(`Cambiando color a RGB(${r}, ${g}, ${b}), efecto actual: ${currentEffect}`);
-
-    // Si hay un efecto Pulse activo, actualizarlo
-    if (currentEffect === 'audio_pulse') {
-        console.log('Reiniciando efecto Pulse con nuevo color');
-        startEffect('audio_pulse', {
-            audioSource: selectedAudioSource,
-            color: currentColor
-        });
-    }
-    // Si ya hay un efecto estático activo, reiniciarlo con nuevo color
-    else if (currentEffect === 'static') {
-        console.log('Reiniciando modo estático con nuevo color');
-        startEffect('static', { color: currentColor });
-    }
-    // Si no hay efecto o es otro efecto, cambiar a modo estático
-    else {
-        console.log('Cambiando a modo estático');
-        startEffect('static', { color: currentColor });
+    // Color fijo y Pulse lo cambian en marcha; con cualquier otro, pasa a color fijo
+    if (activeEffect && ['static', 'audio_pulse'].includes(activeEffect.mode)) {
+        sendCommand({ color: [currentColor.r, currentColor.g, currentColor.b] });
+        emitStatus();
+    } else {
+        startEffect('static');
     }
 
     res.json({ success: true, color: currentColor });
@@ -463,7 +416,9 @@ app.post('/api/lights/brightness', (req, res) => {
         return res.status(400).json({ error: 'Brillo debe estar entre 0 y 1' });
     }
 
-    updateBrightness(value);
+    currentBrightness = Math.max(0.1, value);
+    sendCommand({ brightness: currentBrightness });
+    emitStatus();
 
     res.json({ success: true, brightness: currentBrightness });
 });
@@ -474,10 +429,6 @@ app.post('/api/effects/audio/:effectId', requirePort, (req, res) => {
 
     if (effectId < 1 || effectId > 9) {
         return res.status(400).json({ error: 'ID de efecto debe estar entre 1 y 9' });
-    }
-
-    if (!selectedAudioSource) {
-        return res.status(400).json({ error: 'Debes seleccionar una fuente de audio primero' });
     }
 
     const effectMap = {
@@ -493,12 +444,7 @@ app.post('/api/effects/audio/:effectId', requirePort, (req, res) => {
     };
 
     const effectMode = effectMap[effectId];
-    const params = {
-        audioSource: selectedAudioSource,
-        color: currentColor  // Para pulse
-    };
-
-    startEffect(effectMode, params);
+    startEffect(effectMode, { audioSource: selectedAudioSource });
 
     res.json({ success: true, effect: effectMode });
 });
@@ -566,12 +512,7 @@ app.post('/api/effects/ambient/custom', requirePort, async (req, res) => {
 
 // Detener efecto actual
 app.post('/api/effects/stop', (req, res) => {
-    console.log('Deteniendo efecto y limpiando estado...');
-    stopCurrentEffect(true);
-
-    // Emitir estado actualizado
-    emitStatus();
-
+    turnOff();
     res.json({ success: true });
 });
 
@@ -613,24 +554,17 @@ server.listen(PORT, HOST, () => {
     // Buscar las luces por su respuesta y vigilar si se desconectan
     watchPort();
     setInterval(watchPort, 1000);
-
-    // Auto-seleccionar primera fuente de audio activa
-    const sources = runPythonCommand(['--list-audio']);
-    if (sources && sources.length > 0) {
-        selectedAudioSource = sources[1].name;
-        console.log(`Fuente de audio auto-seleccionada: ${selectedAudioSource}`);
-    }
 });
 
-// Manejo de señales
-process.on('SIGINT', () => {
+// Al cerrar, apagar las luces si había un efecto en marcha
+let closing = false;
+async function shutdown() {
+    if (closing) return;
+    closing = true;
     console.log('\nCerrando servidor...');
-    stopCurrentEffect();
+    if (currentProcess) await turnOff();
     process.exit(0);
-});
+}
 
-process.on('SIGTERM', () => {
-    console.log('\nCerrando servidor...');
-    stopCurrentEffect();
-    process.exit(0);
-});
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

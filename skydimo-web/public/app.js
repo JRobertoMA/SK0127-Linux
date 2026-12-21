@@ -36,6 +36,9 @@ let currentState = {
     audioSource: null
 };
 
+let brightnessTimeout;
+let draggingBrightness = false;
+
 // ==================== WEBSOCKET EVENTS ====================
 
 socket.on('connect', () => {
@@ -115,7 +118,6 @@ async function setColor(r, g, b) {
 
 async function setBrightness(value) {
     const brightness = value / 100;
-    addLog(`Ajustando brillo a ${value}%...`);
     await apiCall('/lights/brightness', 'POST', { value: brightness });
 }
 
@@ -140,9 +142,6 @@ async function startAmbientCustom() {
     const result = await apiCall('/effects/ambient/custom', 'POST');
 
     if (result.area) {
-        // Mostrar información del área
-        ambientInfo.style.display = 'block';
-        ambientAreaText.textContent = `${result.area.width}x${result.area.height} en (${result.area.left}, ${result.area.top})`;
         addLog(`✓ Área configurada: ${result.area.width}x${result.area.height}`, 'success');
     }
 
@@ -169,6 +168,11 @@ function updateConnection() {
     }
 }
 
+function setActive(button, active) {
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', active);
+}
+
 function updateUI() {
     updateConnection();
 
@@ -181,26 +185,18 @@ function updateUI() {
         btnPower.style.opacity = '0.6';
     }
 
-    // Actualizar botones de efectos
-    effectButtons.forEach(btn => {
-        const effectId = btn.dataset.effect;
-        if (currentState.effect === `effect_${effectId}`) {
-            btn.classList.add('active');
-        } else {
-            btn.classList.remove('active');
-        }
-    });
+    // Marcar el efecto activo
+    effectButtons.forEach(btn => setActive(btn, currentState.effect === btn.dataset.mode));
 
-    // Marcar ambient mode si está activo
-    const isAmbient = currentState.effect === 'ambient_primary' || currentState.effect === 'ambient_all';
-    const isAmbientCustom = currentState.effect === 'ambient_custom';
+    const isAmbient = currentState.effect === 'ambient';
+    const area = currentState.area;
+    setActive(btnAmbient, isAmbient && !area);
+    setActive(btnAmbientCustom, isAmbient && Boolean(area));
 
-    // Resaltar el botón activo
-    btnAmbient.style.opacity = isAmbient ? '1' : '0.9';
-    btnAmbient.style.transform = isAmbient ? 'scale(1.05)' : 'scale(1)';
-
-    btnAmbientCustom.style.opacity = isAmbientCustom ? '1' : '0.9';
-    btnAmbientCustom.style.transform = isAmbientCustom ? 'scale(1.05)' : 'scale(1)';
+    ambientInfo.style.display = area ? 'block' : 'none';
+    if (area) {
+        ambientAreaText.textContent = `${area.width}x${area.height} en (${area.left}, ${area.top})`;
+    }
 
     // El servidor puede cambiar de puerto si las luces se reconectan
     if (currentState.port) {
@@ -208,7 +204,8 @@ function updateUI() {
     }
 
     // Actualizar brillo
-    if (currentState.brightness !== undefined) {
+    // (no mientras se arrastra el control: volvería atrás)
+    if (currentState.brightness !== undefined && !draggingBrightness) {
         const brightnessPercent = Math.round(currentState.brightness * 100);
         brightnessSlider.value = brightnessPercent;
         brightnessValue.textContent = `${brightnessPercent}%`;
@@ -268,17 +265,18 @@ presetColorButtons.forEach(btn => {
 });
 
 // Control de brillo
-let brightnessTimeout;
 brightnessSlider.addEventListener('input', (e) => {
     const value = e.target.value;
+    draggingBrightness = true;
     brightnessValue.textContent = `${value}%`;
 
     // Debounce para no hacer demasiadas llamadas
     clearTimeout(brightnessTimeout);
     brightnessTimeout = setTimeout(() => {
         setBrightness(value);
-    }, 300);
+    }, 80);
 });
+brightnessSlider.addEventListener('change', () => { draggingBrightness = false; });
 
 // Botones de efectos de audio
 effectButtons.forEach(btn => {

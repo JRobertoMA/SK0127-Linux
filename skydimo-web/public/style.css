@@ -148,6 +148,12 @@ body {
     flex: 1;
 }
 
+.btn-ambient.active,
+.btn-ambient-custom.active {
+    outline: 3px solid var(--text-primary);
+    outline-offset: 3px;
+}
+
 .ambient-buttons {
     display: grid;
     grid-template-columns: 1fr 1fr;

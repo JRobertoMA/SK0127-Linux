@@ -3,18 +3,23 @@
 Skydimo Controller - Script unificado para control de luces LED
 Controlado completamente por parámetros, sin interacción por consola
 """
-import serial
-import time
-import numpy as np
-import subprocess
-import colorsys
-import math
-import sys
 import argparse
+import colorsys
 import json
-import mss
-from PIL import Image, ImageEnhance
+import math
+import os
 import random
+import select
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+import mss
+import numpy as np
+import serial
+from PIL import Image, ImageEnhance
 
 from ports import BAUD_RATE, find_port, is_excluded, list_usb_ports, load_config
 
@@ -28,6 +33,9 @@ LEDS_DER = 17
 
 # Las luces se apagan si dejan de recibir tramas; OpenRGB usa este mismo periodo
 KEEPALIVE_SECONDS = 1.5
+
+# Código de salida cuando se pierden las luces (server.js retoma el efecto)
+EXIT_PORT_LOST = 3
 
 # --- CONFIGURACIÓN DE AUDIO ---
 CHUNK = 1024
@@ -47,6 +55,10 @@ class PortLostError(Exception):
     """El puerto dejó de responder (por ejemplo, luces desconectadas)"""
 
 
+class AudioLostError(Exception):
+    """La captura de audio se cerró (fuente inexistente o servidor caído)"""
+
+
 class SkydimoCont:
     """Controlador principal de luces Skydimo"""
 
@@ -54,9 +66,46 @@ class SkydimoCont:
         self.port = port
         self.brightness = brightness
         self.ser = None
-        self.running = False
         self.parec_process = None
         self.current_color = (255, 0, 0)
+        self.updated = threading.Event()  # llegó una orden de brillo o color
+        self.stopping = False
+        self.keep_lights = False
+
+    # ==================== CONTROL DEL PROCESO ====================
+
+    def handle_signals(self):
+        """SIGTERM y SIGINT apagan las luces al salir. SIGUSR1 sale dejándolas como
+        están, para que el siguiente efecto las releve sin un parpadeo negro"""
+        def stop(signum, frame):
+            if self.stopping:
+                return  # no interrumpir el apagado
+            self.stopping = True
+            self.keep_lights = signum == signal.SIGUSR1
+            raise KeyboardInterrupt
+
+        for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGUSR1):
+            signal.signal(signum, stop)
+
+    def listen_commands(self):
+        """Lee órdenes JSON de stdin, una por línea: {"brightness": 0.5} o
+        {"color": [r, g, b]}. Si se cierra (el servidor murió), detiene el efecto"""
+        def listen():
+            # Sin búfer: un hilo bloqueado en sys.stdin impide cerrar Python limpiamente
+            with open(0, 'rb', buffering=0, closefd=False) as stdin:
+                for line in stdin:
+                    try:
+                        command = json.loads(line)
+                        if 'brightness' in command:
+                            self.set_brightness(float(command['brightness']))
+                        if 'color' in command:
+                            self.set_color(*(int(c) for c in command['color']))
+                    except (ValueError, TypeError) as e:
+                        print(f"Orden no válida {line!r}: {e}", file=sys.stderr)
+                    self.updated.set()
+            os.kill(os.getpid(), signal.SIGTERM)
+
+        threading.Thread(target=listen, daemon=True).start()
 
     def connect(self):
         """Conectar al puerto serial"""
@@ -79,23 +128,26 @@ class SkydimoCont:
                 time.sleep(0.1)
 
     def disconnect(self):
-        """Desconectar y limpiar"""
-        self.running = False
-
+        """Desconectar y limpiar. Devuelve True si se apagaron las luces"""
         if self.parec_process:
             self.parec_process.terminate()
             try:
-                self.parec_process.wait(timeout=2)
-            except:
-                pass
+                self.parec_process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                self.parec_process.kill()
 
-        if self.ser and self.ser.is_open:
+        if not self.ser or not self.ser.is_open:
+            return False
+
+        turned_off = False
+        if not self.keep_lights:
             try:
-                self.send_colors([(0, 0, 0)] * TOTAL_LEDS)
-                time.sleep(0.1)
+                self.turn_off()
+                turned_off = True
             except PortLostError:
                 pass
-            self.ser.close()
+        self.ser.close()
+        return turned_off
 
     def send_colors(self, colors):
         """Envía colores a las luces"""
@@ -127,27 +179,21 @@ class SkydimoCont:
 
     # ==================== EFECTOS ESTÁTICOS ====================
 
-    def static_color(self, r, g, b):
-        """Color estático - mantiene el color activo"""
-        colors = [(r, g, b)] * TOTAL_LEDS
-        self.send_colors(colors)
-        print(f"✓ Color estático aplicado: RGB({r},{g},{b})", file=sys.stderr)
-        print("⏳ Manteniendo color activo (presiona Ctrl+C para detener)...", file=sys.stderr)
-        sys.stderr.flush()
-
-        # Reenviar el color hasta que se detenga
-        try:
-            while True:
-                time.sleep(KEEPALIVE_SECONDS)
-                self.send_colors(colors)
-        except (KeyboardInterrupt, SystemExit) as e:
-            print(f"✓ Modo estático detenido: {type(e).__name__}", file=sys.stderr)
-            sys.stderr.flush()
+    def static_color(self):
+        """Color estático: reenvía el color actual hasta que se detenga"""
+        print(f"✓ Color estático: RGB{self.current_color}", file=sys.stderr)
+        while True:
+            self.updated.clear()
+            self.send_colors([self.current_color] * TOTAL_LEDS)
+            self.updated.wait(KEEPALIVE_SECONDS)
 
     def turn_off(self):
         """Apagar luces"""
-        self.send_colors([(0, 0, 0)] * TOTAL_LEDS)
-        print("✓ Luces apagadas", file=sys.stderr)
+        # Dos veces: si se interrumpió una trama a medias, el controlador toma
+        # el principio de la primera como el resto de aquella
+        for _ in range(2):
+            self.send_colors([(0, 0, 0)] * TOTAL_LEDS)
+        time.sleep(0.1)
 
     # ==================== EFECTOS DE AUDIO ====================
 
@@ -212,353 +258,240 @@ class SkydimoCont:
         self.parec_process = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            bufsize=CHUNK * 2
+            bufsize=0
         )
+
+    def _audio_frames(self, audio_source):
+        """Entrega bloques de CHUNK muestras. Cuando no suena nada, el sistema deja
+        de enviar datos: se entrega silencio para que las luces sigan recibiendo tramas"""
+        self._start_parec(audio_source)
+        stream = self.parec_process.stdout.fileno()
+        size = CHUNK * 2
+        pending = b''
+
+        while True:
+            ready, _, _ = select.select([stream], [], [], 0.25)
+            if not ready:
+                yield np.zeros(CHUNK, dtype=np.int16)
+                continue
+
+            data = os.read(stream, size - len(pending))
+            if not data:
+                raise AudioLostError(f"No se pudo capturar el audio de {audio_source}")
+            pending += data
+            if len(pending) == size:
+                yield np.frombuffer(pending, dtype=np.int16)
+                pending = b''
 
     def audio_vu_meter(self, audio_source):
         """Efecto VU Meter"""
         print("✓ Efecto: VU Meter", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
+        for audio_data in self._audio_frames(audio_source):
+            level = self.get_audio_level(audio_data)
+            num_leds_on = int(level * TOTAL_LEDS)
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
-
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                level = self.get_audio_level(audio_data)
-                num_leds_on = int(level * TOTAL_LEDS)
-
-                colors = []
-                for i in range(TOTAL_LEDS):
-                    if i < num_leds_on:
-                        ratio = i / TOTAL_LEDS
-                        if ratio < 0.5:
-                            colors.append((0, 255, 0))
-                        elif ratio < 0.75:
-                            colors.append((255, 255, 0))
-                        else:
-                            colors.append((255, 0, 0))
+            colors = []
+            for i in range(TOTAL_LEDS):
+                if i < num_leds_on:
+                    ratio = i / TOTAL_LEDS
+                    if ratio < 0.5:
+                        colors.append((0, 255, 0))
+                    elif ratio < 0.75:
+                        colors.append((255, 255, 0))
                     else:
-                        colors.append((0, 0, 0))
+                        colors.append((255, 0, 0))
+                else:
+                    colors.append((0, 0, 0))
 
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            self.send_colors(colors)
 
     def audio_visualizer(self, audio_source):
         """Efecto Visualizer - Espectro"""
         print("✓ Efecto: Visualizer", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
+        for audio_data in self._audio_frames(audio_source):
+            spectrum = self.get_spectrum(audio_data, TOTAL_LEDS)
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+            colors = []
+            for i, level in enumerate(spectrum):
+                hue = i / TOTAL_LEDS
+                r, g, b = colorsys.hsv_to_rgb(hue, 1.0, level)
+                colors.append((int(r * 255), int(g * 255), int(b * 255)))
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                spectrum = self.get_spectrum(audio_data, TOTAL_LEDS)
-
-                colors = []
-                for i, level in enumerate(spectrum):
-                    hue = i / TOTAL_LEDS
-                    r, g, b = colorsys.hsv_to_rgb(hue, 1.0, level)
-                    colors.append((int(r * 255), int(g * 255), int(b * 255)))
-
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            self.send_colors(colors)
 
     def audio_party(self, audio_source):
         """Efecto Party - Colores aleatorios con beats"""
         print("✓ Efecto: Party", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
         current_color = (255, 0, 0)
         last_beat_time = time.time()
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+        for audio_data in self._audio_frames(audio_source):
+            level = self.get_audio_level(audio_data)
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                level = self.get_audio_level(audio_data)
+            if level > 0.6 and (time.time() - last_beat_time) > 0.3:
+                current_color = (
+                    random.randint(0, 255),
+                    random.randint(0, 255),
+                    random.randint(0, 255)
+                )
+                last_beat_time = time.time()
 
-                if level > 0.6 and (time.time() - last_beat_time) > 0.3:
-                    current_color = (
-                        random.randint(0, 255),
-                        random.randint(0, 255),
-                        random.randint(0, 255)
-                    )
-                    last_beat_time = time.time()
+            brightness_factor = 0.3 + (level * 0.7)
+            colors = [(
+                int(current_color[0] * brightness_factor),
+                int(current_color[1] * brightness_factor),
+                int(current_color[2] * brightness_factor)
+            )] * TOTAL_LEDS
 
-                brightness_factor = 0.3 + (level * 0.7)
-                colors = [(
-                    int(current_color[0] * brightness_factor),
-                    int(current_color[1] * brightness_factor),
-                    int(current_color[2] * brightness_factor)
-                )] * TOTAL_LEDS
-
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            self.send_colors(colors)
 
     def audio_star(self, audio_source):
         """Efecto Star - Estrella desde el centro"""
         print("✓ Efecto: Star", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
+        for audio_data in self._audio_frames(audio_source):
+            level = self.get_audio_level(audio_data)
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+            colors = []
+            center = TOTAL_LEDS // 2
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                level = self.get_audio_level(audio_data)
+            for i in range(TOTAL_LEDS):
+                distance = abs(i - center) / center
+                brightness = max(0, level - distance)
+                colors.append((
+                    int(255 * brightness),
+                    int(200 * brightness),
+                    int(50 * brightness)
+                ))
 
-                colors = []
-                center = TOTAL_LEDS // 2
-
-                for i in range(TOTAL_LEDS):
-                    distance = abs(i - center) / center
-                    brightness = max(0, level - distance)
-                    colors.append((
-                        int(255 * brightness),
-                        int(200 * brightness),
-                        int(50 * brightness)
-                    ))
-
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            self.send_colors(colors)
 
     def audio_sync(self, audio_source):
         """Efecto Sync - RGB por bandas"""
         print("✓ Efecto: Sync", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
+        for audio_data in self._audio_frames(audio_source):
+            bass, mid, treble = self.get_frequency_bands(audio_data)
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
-
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                bass, mid, treble = self.get_frequency_bands(audio_data)
-
-                colors = [(int(bass * 255), int(mid * 255), int(treble * 255))] * TOTAL_LEDS
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            colors = [(int(bass * 255), int(mid * 255), int(treble * 255))] * TOTAL_LEDS
+            self.send_colors(colors)
 
     def audio_sine(self, audio_source):
         """Efecto Sine - Onda sinusoidal"""
         print("✓ Efecto: Sine", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
         offset = 0
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+        for audio_data in self._audio_frames(audio_source):
+            level = self.get_audio_level(audio_data)
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                level = self.get_audio_level(audio_data)
+            colors = []
+            for i in range(TOTAL_LEDS):
+                position = (i + offset) / TOTAL_LEDS * 2 * math.pi
+                sine_value = (math.sin(position) + 1) / 2
+                brightness = sine_value * level
+                colors.append((
+                    int(50 * brightness),
+                    int(200 * brightness),
+                    int(255 * brightness)
+                ))
 
-                colors = []
-                for i in range(TOTAL_LEDS):
-                    position = (i + offset) / TOTAL_LEDS * 2 * math.pi
-                    sine_value = (math.sin(position) + 1) / 2
-                    brightness = sine_value * level
-                    colors.append((
-                        int(50 * brightness),
-                        int(200 * brightness),
-                        int(255 * brightness)
-                    ))
-
-                self.send_colors(colors)
-                offset += level * 5
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            self.send_colors(colors)
+            offset += level * 5
 
     def audio_bubbles(self, audio_source):
         """Efecto Bubbles - Burbujas con ritmo"""
         print("✓ Efecto: Bubbles", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
         bubbles = []
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+        for audio_data in self._audio_frames(audio_source):
+            level = self.get_audio_level(audio_data)
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                level = self.get_audio_level(audio_data)
+            if level > 0.5 and random.random() < level:
+                bubble_pos = random.randint(0, TOTAL_LEDS - 1)
+                bubble_color = (
+                    random.randint(100, 255),
+                    random.randint(100, 255),
+                    random.randint(100, 255)
+                )
+                bubbles.append([bubble_pos, bubble_color, 1.0])
 
-                if level > 0.5 and random.random() < level:
-                    bubble_pos = random.randint(0, TOTAL_LEDS - 1)
-                    bubble_color = (
-                        random.randint(100, 255),
-                        random.randint(100, 255),
-                        random.randint(100, 255)
-                    )
-                    bubbles.append([bubble_pos, bubble_color, 1.0])
+            colors = [(0, 0, 0)] * TOTAL_LEDS
+            new_bubbles = []
 
-                colors = [(0, 0, 0)] * TOTAL_LEDS
-                new_bubbles = []
+            for bubble in bubbles:
+                pos, color, life = bubble
+                life -= 0.02
 
-                for bubble in bubbles:
-                    pos, color, life = bubble
-                    life -= 0.02
+                if life > 0:
+                    if 0 <= pos < TOTAL_LEDS:
+                        colors[pos] = (
+                            int(color[0] * life),
+                            int(color[1] * life),
+                            int(color[2] * life)
+                        )
+                    new_bubbles.append([pos, color, life])
 
-                    if life > 0:
-                        if 0 <= pos < TOTAL_LEDS:
-                            colors[pos] = (
-                                int(color[0] * life),
-                                int(color[1] * life),
-                                int(color[2] * life)
-                            )
-                        new_bubbles.append([pos, color, life])
-
-                bubbles = new_bubbles
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            bubbles = new_bubbles
+            self.send_colors(colors)
 
     def audio_circles(self, audio_source):
         """Efecto Circles - Círculos concéntricos"""
         print("✓ Efecto: Circles", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
         phase = 0
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+        for audio_data in self._audio_frames(audio_source):
+            level = self.get_audio_level(audio_data)
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                level = self.get_audio_level(audio_data)
+            colors = []
+            center = TOTAL_LEDS // 2
 
-                colors = []
-                center = TOTAL_LEDS // 2
+            for i in range(TOTAL_LEDS):
+                distance = abs(i - center)
+                wave = math.sin((distance - phase) * 0.3)
+                brightness = max(0, wave * level)
+                colors.append((
+                    int(255 * brightness),
+                    int(50 * brightness),
+                    int(200 * brightness)
+                ))
 
-                for i in range(TOTAL_LEDS):
-                    distance = abs(i - center)
-                    wave = math.sin((distance - phase) * 0.3)
-                    brightness = max(0, wave * level)
-                    colors.append((
-                        int(255 * brightness),
-                        int(50 * brightness),
-                        int(200 * brightness)
-                    ))
+            self.send_colors(colors)
+            phase += level * 2
 
-                self.send_colors(colors)
-                phase += level * 2
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
-
-    def audio_pulse(self, audio_source, color_r=255, color_g=0, color_b=0):
+    def audio_pulse(self, audio_source):
         """Efecto Pulse - Color que pulsa con bajos"""
-        print(f"✓ Efecto: Pulse RGB({color_r},{color_g},{color_b})", file=sys.stderr)
-        self._start_parec(audio_source)
-        self.running = True
-        base_color = (color_r, color_g, color_b)
+        print("✓ Efecto: Pulse", file=sys.stderr)
         smooth_intensity = 0.0
 
-        try:
-            while self.running:
-                raw_data = self.parec_process.stdout.read(CHUNK * 2)
-                if not raw_data or len(raw_data) < CHUNK * 2:
-                    continue
+        for audio_data in self._audio_frames(audio_source):
+            bass, mid, treble = self.get_frequency_bands(audio_data)
 
-                audio_data = np.frombuffer(raw_data, dtype=np.int16)
-                bass, mid, treble = self.get_frequency_bands(audio_data)
+            target_intensity = bass * 0.8 + mid * 0.2
+            smooth_intensity = smooth_intensity * 0.7 + target_intensity * 0.3
 
-                target_intensity = bass * 0.8 + mid * 0.2
-                smooth_intensity = smooth_intensity * 0.7 + target_intensity * 0.3
+            min_intensity = 0.1
+            final_intensity = min_intensity + (smooth_intensity * (1.0 - min_intensity))
 
-                min_intensity = 0.1
-                final_intensity = min_intensity + (smooth_intensity * (1.0 - min_intensity))
+            base_color = self.current_color  # puede cambiar en marcha
+            colors = [(
+                int(base_color[0] * final_intensity),
+                int(base_color[1] * final_intensity),
+                int(base_color[2] * final_intensity)
+            )] * TOTAL_LEDS
 
-                colors = [(
-                    int(base_color[0] * final_intensity),
-                    int(base_color[1] * final_intensity),
-                    int(base_color[2] * final_intensity)
-                )] * TOTAL_LEDS
-
-                self.send_colors(colors)
-
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if self.parec_process:
-                self.parec_process.terminate()
+            self.send_colors(colors)
 
     # ==================== MODO AMBIENT ====================
 
     def ambient_mode(self, monitor_config):
         """Modo ambient - Sincronización con pantalla"""
         print(f"✓ Modo Ambient: {monitor_config}", file=sys.stderr)
-        self.running = True
+        with mss.MSS() as sct:
+            prev_colors = [(0, 0, 0)] * TOTAL_LEDS
 
-        try:
-            with mss.mss() as sct:
-                prev_colors = [(0, 0, 0)] * TOTAL_LEDS
-
-                while self.running:
-                    prev_colors = self._capture_and_process(sct, monitor_config, prev_colors)
-                    self.send_colors(prev_colors)
-
-        except KeyboardInterrupt:
-            pass
+            while True:
+                prev_colors = self._capture_and_process(sct, monitor_config, prev_colors)
+                self.send_colors(prev_colors)
 
     def _capture_and_process(self, sct, monitor, prev_colors):
         """Captura y procesa pantalla"""
@@ -574,20 +507,20 @@ class SkydimoCont:
         # Zona izquierda
         left_crop = img.crop((0, 0, DEPTH, height))
         left_leds = left_crop.resize((1, LEDS_IZQ), resample=Image.Resampling.BOX)
-        left_data = list(left_leds.getdata())
+        left_data = list(left_leds.get_flattened_data())
         if REVERSE_LEFT:
             left_data.reverse()
 
         # Zona superior
         top_crop = img.crop((0, 0, width, DEPTH))
         top_leds = top_crop.resize((LEDS_TOP, 1), resample=Image.Resampling.BOX)
-        top_data = list(top_leds.getdata())
+        top_data = list(top_leds.get_flattened_data())
         top_data.reverse()
 
         # Zona derecha
         right_crop = img.crop((width - DEPTH, 0, width, height))
         right_leds = right_crop.resize((1, LEDS_DER), resample=Image.Resampling.BOX)
-        right_data = list(right_leds.getdata())
+        right_data = list(right_leds.get_flattened_data())
         if REVERSE_RIGHT:
             right_data.reverse()
 
@@ -611,7 +544,7 @@ class SkydimoCont:
 
 def list_monitors():
     """Lista todos los monitores disponibles"""
-    with mss.mss() as sct:
+    with mss.MSS() as sct:
         monitors = []
         for i, mon in enumerate(sct.monitors):
             if i == 0:
@@ -635,24 +568,63 @@ def list_monitors():
         return monitors
 
 def get_audio_sources():
-    """Lista fuentes de audio de PulseAudio"""
+    """Lista las salidas de audio que se pueden capturar. La primera sigue a la
+    salida predeterminada del sistema"""
+    sources = [{'name': '@DEFAULT_MONITOR@', 'description': 'Salida predeterminada del sistema'}]
     try:
-        result = subprocess.run(['pactl', 'list', 'sources', 'short'],
-                              capture_output=True, text=True, timeout=5)
-        sources = []
-        for line in result.stdout.strip().split('\n'):
-            if line:
-                parts = line.split('\t')
-                if len(parts) >= 2:
-                    source_name = parts[1]
-                    if '.monitor' in source_name:
-                        sources.append({
-                            'name': source_name,
-                            'description': parts[1] if len(parts) > 1 else source_name
-                        })
-        return sources
-    except:
-        return []
+        # LC_ALL=C para que el prefijo sea siempre "Monitor of"
+        result = subprocess.run(['pactl', '-f', 'json', 'list', 'sources'],
+                                capture_output=True, text=True, timeout=5,
+                                env={**os.environ, 'LC_ALL': 'C'})
+        for source in json.loads(result.stdout):
+            if source['name'].endswith('.monitor'):
+                description = source.get('description')
+                if description in (None, '(null)'):  # pactl omite los textos con acentos
+                    props = source.get('properties', {})
+                    description = (props.get('node.nick') or props.get('device.product.name')
+                                   or source['name'])
+                sources.append({
+                    'name': source['name'],
+                    'description': description.removeprefix('Monitor of ')
+                })
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
+        print(f"No se pudieron listar las fuentes de audio: {e}", file=sys.stderr)
+    return sources
+
+
+def run_mode(controller, args):
+    """Ejecuta el modo pedido hasta que se detenga"""
+    if args.mode == 'static':
+        controller.static_color()
+
+    elif args.mode.startswith('audio_'):
+        effects = {
+            'audio_vu': controller.audio_vu_meter,
+            'audio_visualizer': controller.audio_visualizer,
+            'audio_party': controller.audio_party,
+            'audio_star': controller.audio_star,
+            'audio_sync': controller.audio_sync,
+            'audio_sine': controller.audio_sine,
+            'audio_bubbles': controller.audio_bubbles,
+            'audio_circles': controller.audio_circles,
+            'audio_pulse': controller.audio_pulse,
+        }
+        effects[args.mode](args.audio_source)
+
+    elif args.mode == 'ambient':
+        if args.area_width > 0 and args.area_height > 0:
+            monitor_config = {
+                'left': args.area_left,
+                'top': args.area_top,
+                'width': args.area_width,
+                'height': args.area_height
+            }
+        else:
+            with mss.MSS() as sct:
+                monitor_config = sct.monitors[args.monitor]
+        controller.ambient_mode(monitor_config)
+
+    # 'off' no hace nada más: disconnect() apaga las luces
 
 
 # ==================== MAIN ====================
@@ -680,7 +652,7 @@ def main():
     parser.add_argument('--color-b', type=int, default=0, help='Azul (0-255)')
 
     # Parámetros para audio
-    parser.add_argument('--audio-source', type=str, help='Fuente de audio')
+    parser.add_argument('--audio-source', type=str, default='@DEFAULT_MONITOR@', help='Fuente de audio')
 
     # Parámetros para ambient
     parser.add_argument('--monitor', type=int, default=1, help='ID del monitor')
@@ -688,6 +660,9 @@ def main():
     parser.add_argument('--area-top', type=int, default=0)
     parser.add_argument('--area-width', type=int, default=0)
     parser.add_argument('--area-height', type=int, default=0)
+
+    parser.add_argument('--stdin-control', action='store_true',
+                        help='Recibir cambios de brillo y color por stdin')
 
     args = parser.parse_args()
 
@@ -711,6 +686,9 @@ def main():
         print(json.dumps(sources, indent=2))
         return
 
+    if not args.mode:
+        parser.error('falta --mode')
+
     # Verificar puerto
     if not args.port:
         found = find_port()
@@ -719,66 +697,32 @@ def main():
             sys.exit(1)
         args.port = found['device']
 
-    # Crear controlador
     controller = SkydimoCont(args.port, args.brightness)
+    controller.set_color(args.color_r, args.color_g, args.color_b)
+    controller.handle_signals()
 
-    if not controller.connect():
-        sys.exit(1)
-
+    exit_code = 1
     try:
-        if args.mode == 'static':
-            controller.static_color(args.color_r, args.color_g, args.color_b)
-
-        elif args.mode == 'off':
-            controller.turn_off()
-
-        elif args.mode.startswith('audio_'):
-            if not args.audio_source:
-                print("ERROR: --audio-source es requerido para efectos de audio", file=sys.stderr)
-                sys.exit(1)
-
-            effect_map = {
-                'audio_vu': controller.audio_vu_meter,
-                'audio_visualizer': controller.audio_visualizer,
-                'audio_party': controller.audio_party,
-                'audio_star': controller.audio_star,
-                'audio_sync': controller.audio_sync,
-                'audio_sine': controller.audio_sine,
-                'audio_bubbles': controller.audio_bubbles,
-                'audio_circles': controller.audio_circles,
-            }
-
-            if args.mode == 'audio_pulse':
-                controller.audio_pulse(args.audio_source, args.color_r, args.color_g, args.color_b)
-            else:
-                effect_func = effect_map.get(args.mode)
-                if effect_func:
-                    effect_func(args.audio_source)
-
-        elif args.mode == 'ambient':
-            # Configurar monitor
-            with mss.mss() as sct:
-                monitors = sct.monitors
-
-                if args.area_width > 0 and args.area_height > 0:
-                    monitor_config = {
-                        'left': args.area_left,
-                        'top': args.area_top,
-                        'width': args.area_width,
-                        'height': args.area_height
-                    }
-                else:
-                    monitor_config = monitors[args.monitor]
-
-                controller.ambient_mode(monitor_config)
-
+        if controller.connect():
+            if args.stdin_control:
+                controller.listen_commands()
+            run_mode(controller, args)
+            exit_code = 0
     except KeyboardInterrupt:
-        print("\n✓ Detenido", file=sys.stderr)
+        exit_code = 0
     except PortLostError as e:
         print(f"ERROR: Se perdió la conexión con las luces: {e}", file=sys.stderr)
-        sys.exit(1)
+        exit_code = EXIT_PORT_LOST
+    except AudioLostError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
     finally:
-        controller.disconnect()
+        controller.stopping = True
+        turned_off = controller.disconnect()
+
+    # 0 garantiza que las luces quedaron apagadas (o que se pidió dejarlas)
+    if exit_code == 0 and not turned_off and not controller.keep_lights:
+        exit_code = 1
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":
