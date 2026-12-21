@@ -178,6 +178,11 @@ function updateUI() {
     btnAmbientCustom.style.opacity = isAmbientCustom ? '1' : '0.9';
     btnAmbientCustom.style.transform = isAmbientCustom ? 'scale(1.05)' : 'scale(1)';
 
+    // El servidor puede cambiar de puerto si las luces se reconectan
+    if (currentState.port) {
+        portSelect.value = currentState.port;
+    }
+
     // Actualizar brillo
     if (currentState.brightness !== undefined) {
         const brightnessPercent = Math.round(currentState.brightness * 100);
@@ -335,7 +340,8 @@ async function loadPorts() {
         ports.forEach(port => {
             const option = document.createElement('option');
             option.value = port.device;
-            option.textContent = `${port.device} - ${port.description}`;
+            option.textContent = `${port.description} (${port.tty})`;
+            option.title = port.device;
             portSelect.appendChild(option);
         });
 

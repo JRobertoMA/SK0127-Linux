@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
+const fs = require('fs');
 const path = require('path');
 const { spawn, execSync } = require('child_process');
 const cors = require('cors');
@@ -45,6 +46,36 @@ function runPythonCommand(args) {
         console.error('Error ejecutando comando Python:', error.message);
         return null;
     }
+}
+
+/**
+ * Busca las luces y selecciona su puerto. Los puertos excluidos en config.json
+ * no se consultan.
+ */
+function findSkydimoPort() {
+    const found = runPythonCommand(['--find-port']);
+    selectedPort = found ? found.device : null;
+    console.log(found
+        ? `Luces ${found.model} encontradas en ${found.tty} (${found.device})`
+        : 'No se encontraron las luces Skydimo');
+    return selectedPort;
+}
+
+/**
+ * Middleware: comprueba que el puerto sigue conectado antes de iniciar un
+ * efecto y, si no, vuelve a buscar las luces
+ */
+function requirePort(req, res, next) {
+    if (selectedPort && fs.existsSync(selectedPort)) {
+        return next();
+    }
+
+    stopCurrentEffect(true);
+    if (findSkydimoPort()) {
+        return next();
+    }
+
+    res.status(503).json({ error: 'No se encontraron las luces. Revisa que estén conectadas al hub' });
 }
 
 /**
@@ -264,7 +295,15 @@ app.post('/api/config/port', (req, res) => {
         return res.status(400).json({ error: 'Puerto requerido' });
     }
 
-    selectedPort = port;
+    // Solo se aceptan puertos listados: así no se puede elegir uno excluido
+    const ports = runPythonCommand(['--list-ports']);
+    const match = ports && ports.find(p => p.device === port || p.tty === port);
+
+    if (!match) {
+        return res.status(400).json({ error: `Puerto no disponible: ${port}` });
+    }
+
+    selectedPort = match.device;
     console.log(`Puerto seleccionado: ${selectedPort}`);
 
     res.json({ success: true, port: selectedPort });
@@ -340,7 +379,7 @@ app.post('/api/lights/off', (req, res) => {
 });
 
 // Color estático
-app.post('/api/lights/color', (req, res) => {
+app.post('/api/lights/color', requirePort, (req, res) => {
     const { r, g, b } = req.body;
 
     if (r === undefined || g === undefined || b === undefined) {
@@ -391,7 +430,7 @@ app.post('/api/lights/brightness', (req, res) => {
 });
 
 // Iniciar efecto de audio
-app.post('/api/effects/audio/:effectId', (req, res) => {
+app.post('/api/effects/audio/:effectId', requirePort, (req, res) => {
     const effectId = parseInt(req.params.effectId);
 
     if (effectId < 1 || effectId > 9) {
@@ -426,7 +465,7 @@ app.post('/api/effects/audio/:effectId', (req, res) => {
 });
 
 // Modo ambient - Monitor específico
-app.post('/api/effects/ambient', (req, res) => {
+app.post('/api/effects/ambient', requirePort, (req, res) => {
     const { monitor, area } = req.body;
 
     const params = {
@@ -443,7 +482,7 @@ app.post('/api/effects/ambient', (req, res) => {
 });
 
 // Modo ambient con selección de área
-app.post('/api/effects/ambient/custom', async (req, res) => {
+app.post('/api/effects/ambient/custom', requirePort, async (req, res) => {
     try {
         // Ejecutar script de selección de área
         const scriptPath = path.join(__dirname, '../../select_screen_area.py');
@@ -536,14 +575,8 @@ server.listen(PORT, () => {
     console.log(`API REST: http://localhost:${PORT}/api`);
     console.log('='.repeat(70));
 
-    // Auto-seleccionar puerto USB (preferencia a /dev/ttyUSB0)
-    const ports = runPythonCommand(['--list-ports']);
-    if (ports && ports.length > 0) {
-        // Buscar /dev/ttyUSB0 primero
-        const usb0 = ports.find(p => p.device === '/dev/ttyUSB0');
-        selectedPort = usb0 ? usb0.device : ports[0].device;
-        console.log(`Puerto auto-seleccionado: ${selectedPort}`);
-    }
+    // Buscar las luces por su respuesta, no por el número de puerto
+    findSkydimoPort();
 
     // Auto-seleccionar primera fuente de audio activa
     const sources = runPythonCommand(['--list-audio']);

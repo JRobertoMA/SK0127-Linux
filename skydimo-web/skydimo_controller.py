@@ -4,13 +4,11 @@ Skydimo Controller - Script unificado para control de luces LED
 Controlado completamente por parámetros, sin interacción por consola
 """
 import serial
-import serial.tools.list_ports
 import time
 import numpy as np
 import subprocess
 import colorsys
 import math
-import glob
 import sys
 import argparse
 import json
@@ -18,11 +16,10 @@ import mss
 from PIL import Image, ImageEnhance
 import random
 
+from ports import BAUD_RATE, find_port, is_excluded, list_usb_ports, load_config
+
 # --- CONFIGURACIÓN DEL HARDWARE ---
-BAUD_RATE = 115200
 TOTAL_LEDS = 65
-SKYDIMO_VID = 0x1a86
-SKYDIMO_PID = 0x7523
 
 # Distribución de LEDs
 LEDS_IZQ = 17
@@ -43,6 +40,10 @@ SMOOTHING = 0.4
 REVERSE_LEFT = True
 REVERSE_RIGHT = False
 
+class PortLostError(Exception):
+    """El puerto dejó de responder (por ejemplo, luces desconectadas)"""
+
+
 class SkydimoCont:
     """Controlador principal de luces Skydimo"""
 
@@ -56,13 +57,23 @@ class SkydimoCont:
 
     def connect(self):
         """Conectar al puerto serial"""
-        try:
-            self.ser = serial.Serial(self.port, BAUD_RATE, timeout=0.05)
-            time.sleep(0.5)
-            return True
-        except Exception as e:
-            print(f"ERROR: No se pudo conectar al puerto {self.port}: {e}", file=sys.stderr)
+        if is_excluded(self.port, load_config()):
+            print(f"ERROR: {self.port} está excluido en config.json (no son las luces)", file=sys.stderr)
             return False
+
+        # Acceso exclusivo: dos procesos a la vez mezclarían sus tramas. Se
+        # reintenta porque el efecto anterior puede tardar en soltar el puerto.
+        deadline = time.monotonic() + 2
+        while True:
+            try:
+                self.ser = serial.Serial(self.port, BAUD_RATE, timeout=0.05, exclusive=True)
+                time.sleep(0.5)
+                return True
+            except (OSError, serial.SerialException) as e:
+                if time.monotonic() > deadline:
+                    print(f"ERROR: No se pudo conectar al puerto {self.port}: {e}", file=sys.stderr)
+                    return False
+                time.sleep(0.1)
 
     def disconnect(self):
         """Desconectar y limpiar"""
@@ -76,8 +87,11 @@ class SkydimoCont:
                 pass
 
         if self.ser and self.ser.is_open:
-            self.send_colors([(0, 0, 0)] * TOTAL_LEDS)
-            time.sleep(0.1)
+            try:
+                self.send_colors([(0, 0, 0)] * TOTAL_LEDS)
+                time.sleep(0.1)
+            except PortLostError:
+                pass
             self.ser.close()
 
     def send_colors(self, colors):
@@ -97,9 +111,8 @@ class SkydimoCont:
             self.ser.write(header + data)
             self.ser.flush()
             return True
-        except Exception as e:
-            print(f"ERROR: {e}", file=sys.stderr)
-            return False
+        except (OSError, serial.SerialException) as e:
+            raise PortLostError(str(e)) from e
 
     def set_brightness(self, value):
         """Actualiza el brillo dinámicamente"""
@@ -597,42 +610,6 @@ class SkydimoCont:
 
 # ==================== FUNCIONES AUXILIARES ====================
 
-def list_usb_ports():
-    """Lista todos los puertos USB disponibles"""
-    ports = []
-
-    # Buscar por VID/PID
-    for port in serial.tools.list_ports.comports():
-        if port.vid == SKYDIMO_VID and port.pid == SKYDIMO_PID:
-            ports.append({
-                'device': port.device,
-                'description': 'Skydimo (CH340)',
-                'vid': port.vid,
-                'pid': port.pid
-            })
-
-    # Buscar en /dev/ttyUSB*
-    for port_path in glob.glob('/dev/ttyUSB*'):
-        if not any(p['device'] == port_path for p in ports):
-            ports.append({
-                'device': port_path,
-                'description': 'USB Serial',
-                'vid': None,
-                'pid': None
-            })
-
-    # Buscar en /dev/ttyACM*
-    for port_path in glob.glob('/dev/ttyACM*'):
-        if not any(p['device'] == port_path for p in ports):
-            ports.append({
-                'device': port_path,
-                'description': 'ACM Serial',
-                'vid': None,
-                'pid': None
-            })
-
-    return ports
-
 def list_monitors():
     """Lista todos los monitores disponibles"""
     with mss.mss() as sct:
@@ -684,10 +661,11 @@ def get_audio_sources():
 def main():
     parser = argparse.ArgumentParser(description='Skydimo Controller')
     parser.add_argument('--list-ports', action='store_true', help='Listar puertos USB')
+    parser.add_argument('--find-port', action='store_true', help='Buscar las luces y mostrar su puerto y modelo')
     parser.add_argument('--list-monitors', action='store_true', help='Listar monitores')
     parser.add_argument('--list-audio', action='store_true', help='Listar fuentes de audio')
 
-    parser.add_argument('--port', type=str, help='Puerto USB')
+    parser.add_argument('--port', type=str, help='Puerto USB (por defecto, se busca)')
     parser.add_argument('--brightness', type=float, default=1.0, help='Brillo (0.1-1.0)')
 
     parser.add_argument('--mode', type=str, choices=[
@@ -720,6 +698,10 @@ def main():
         print(json.dumps(ports, indent=2))
         return
 
+    if args.find_port:
+        print(json.dumps(find_port(), indent=2))
+        return
+
     if args.list_monitors:
         monitors = list_monitors()
         print(json.dumps(monitors, indent=2))
@@ -732,8 +714,11 @@ def main():
 
     # Verificar puerto
     if not args.port:
-        print("ERROR: --port es requerido", file=sys.stderr)
-        sys.exit(1)
+        found = find_port()
+        if not found:
+            print("ERROR: No se encontraron las luces Skydimo", file=sys.stderr)
+            sys.exit(1)
+        args.port = found['device']
 
     # Crear controlador
     controller = SkydimoCont(args.port, args.brightness)
@@ -790,6 +775,9 @@ def main():
 
     except KeyboardInterrupt:
         print("\n✓ Detenido", file=sys.stderr)
+    except PortLostError as e:
+        print(f"ERROR: Se perdió la conexión con las luces: {e}", file=sys.stderr)
+        sys.exit(1)
     finally:
         controller.disconnect()
 

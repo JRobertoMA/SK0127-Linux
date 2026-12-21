@@ -6,7 +6,7 @@ Control de luces LED Skydimo SK0127 (65 LEDs, chip CH340) en Linux. El código, 
 
 ## Comandos
 
-No hay tests, linter ni paso de build.
+No hay linter ni paso de build.
 
 ```bash
 # Dependencias (una sola vez, desde la raíz)
@@ -18,11 +18,16 @@ cd skydimo-web && npm install
 npm start        # node src/server.js
 npm run dev      # con nodemon
 
-# Probar el controlador sin el servidor (desde skydimo-web/)
+# Pruebas (desde skydimo-web/; no necesitan las luces)
+python3 -m unittest discover -s tests
+python3 -m unittest tests.test_ports.PortsTest.test_numeros_intercambiados   # una sola
+
+# Probar el controlador sin el servidor (desde skydimo-web/). Sin --port, busca las luces
+python3 skydimo_controller.py --find-port       # puerto y modelo de las luces
 python3 skydimo_controller.py --list-ports      # también --list-monitors, --list-audio
-python3 skydimo_controller.py --port /dev/ttyUSB0 --mode static --color-r 255 --color-g 0 --color-b 0
-python3 skydimo_controller.py --port /dev/ttyUSB0 --mode audio_vu --audio-source <fuente>.monitor
-python3 skydimo_controller.py --port /dev/ttyUSB0 --mode ambient --monitor 1
+python3 skydimo_controller.py --mode static --color-r 255 --color-g 0 --color-b 0
+python3 skydimo_controller.py --mode audio_vu --audio-source <fuente>.monitor
+python3 skydimo_controller.py --mode ambient --monitor 1
 ```
 
 **Entorno de Python.** El proyecto usa su propio venv en `.venv/` (raíz). VS Code lo activa solo en cada terminal nueva (`.vscode/settings.json`); en otra terminal, `source .venv/bin/activate`. `server.js` invoca `python3` a secas, así que `npm start` necesita el entorno activado. Los comandos que ejecuta Claude no pasan por esa activación: usa la ruta absoluta de `.venv/bin/python` (con `../.venv/bin/python`, Python 3.14 emite avisos porque la ruta contiene `..`).
@@ -43,6 +48,15 @@ public/app.js ──REST + Socket.IO──> src/server.js ──spawn(python3)�
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
 
 Para añadir un efecto de audio hay que tocar: el método en `SkydimoCont`, `choices` de `--mode` y `effect_map` en `main()` de `skydimo_controller.py`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón `data-effect` en `public/index.html`.
+
+### Puertos: hay dos CH340 idénticos
+
+El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC AceMagic S1 y lo usa el servicio `s1panel`. **Nunca se debe abrir ni escribir en el del mini PC.** Comparten VID/PID, no tienen número de serie y los `/dev/ttyUSB*` pueden intercambiarse.
+
+- `skydimo-web/ports.py` concentra la detección: usa rutas `/dev/serial/by-path` (conexión física) y confirma las luces con la consulta `Moni-A`, a la que responden `SK0127,...`.
+- `skydimo-web/config.json` define `preferred_port` y `excluded_ports`. Los excluidos no se listan ni se consultan, y `connect()` los rechaza.
+- `server.js` busca las luces al arrancar (`--find-port`) y, con el middleware `requirePort`, otra vez si el puerto desaparece. Un endpoint nuevo que inicie un efecto debe usarlo.
+- El puerto se abre en exclusiva. Si se pierde la conexión, `send_colors()` lanza `PortLostError` y el proceso termina con código 1, con lo que el servidor resetea el estado.
 
 ### Hardware y protocolo
 
