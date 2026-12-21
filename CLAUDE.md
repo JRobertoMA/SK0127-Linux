@@ -59,7 +59,7 @@ El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC Ace
 - `skydimo-web/ports.py` concentra la detección: usa rutas `/dev/serial/by-path` (conexión física) y confirma las luces con la consulta `Moni-A`, a la que responden `SK0127,...`.
 - `skydimo-web/config.json` define `preferred_port` y `excluded_ports`. Los excluidos no se listan ni se consultan, y `connect()` los rechaza.
 - `watchPort()` en `server.js` comprueba cada segundo si el puerto sigue ahí y busca las luces cuando aparece un dispositivo serie nuevo. `selectedPort` es `null` mientras no estén conectadas, y `status.connected` lo refleja en la web. Un endpoint nuevo que inicie un efecto debe usar el middleware `requirePort`.
-- El puerto se abre en exclusiva. Si se pierde la conexión, `send_colors()` lanza `PortLostError` y el proceso termina con código 1, con lo que el servidor resetea el estado.
+- El puerto se abre en exclusiva. Si se pierde la conexión, `send_colors()` lanza `PortLostError` y el proceso termina con código 3.
 
 ### Hardware y protocolo
 

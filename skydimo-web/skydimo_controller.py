@@ -485,7 +485,7 @@ class SkydimoCont:
 
     def ambient_mode(self, monitor_config):
         """Modo ambient - Sincronización con pantalla"""
-        print(f"✓ Modo Ambient: {monitor_config}", file=sys.stderr)
+        print("✓ Modo Ambient: {width}x{height} en ({left}, {top})".format(**monitor_config), file=sys.stderr)
         with mss.MSS() as sct:
             prev_colors = [(0, 0, 0)] * TOTAL_LEDS
 
