@@ -4,11 +4,8 @@ Skydimo Controller - Script unificado para control de luces LED
 Controlado completamente por parámetros, sin interacción por consola
 """
 import argparse
-import colorsys
 import json
-import math
 import os
-import random
 import select
 import signal
 import subprocess
@@ -21,6 +18,8 @@ import numpy as np
 import serial
 from PIL import Image, ImageEnhance
 
+from audio_analysis import CHUNK, DT, RATE, AudioAnalyzer
+from audio_effects import EFFECTS
 from ports import BAUD_RATE, find_port, is_excluded, list_usb_ports, load_config
 
 # --- CONFIGURACIÓN DEL HARDWARE ---
@@ -36,13 +35,6 @@ KEEPALIVE_SECONDS = 1.5
 
 # Código de salida cuando se pierden las luces (server.js retoma el efecto)
 EXIT_PORT_LOST = 3
-
-# --- CONFIGURACIÓN DE AUDIO ---
-CHUNK = 1024
-RATE = 44100
-FREQ_BASS = (20, 250)
-FREQ_MID = (250, 2000)
-FREQ_TREBLE = (2000, 8000)
 
 # --- CONFIGURACIÓN DE AMBIENT ---
 DEPTH = 150
@@ -197,53 +189,6 @@ class SkydimoCont:
 
     # ==================== EFECTOS DE AUDIO ====================
 
-    def get_audio_level(self, data):
-        """Calcula el nivel de audio"""
-        volume = np.abs(data).mean()
-        normalized = min(1.0, volume / 5000)
-        return normalized
-
-    def get_frequency_bands(self, data):
-        """Analiza bandas de frecuencia"""
-        fft = np.fft.rfft(data)
-        fft_mag = np.abs(fft)
-        freqs = np.fft.rfftfreq(len(data), 1/RATE)
-
-        bass_mask = (freqs >= FREQ_BASS[0]) & (freqs < FREQ_BASS[1])
-        mid_mask = (freqs >= FREQ_MID[0]) & (freqs < FREQ_MID[1])
-        treble_mask = (freqs >= FREQ_TREBLE[0]) & (freqs < FREQ_TREBLE[1])
-
-        bass = np.sum(fft_mag[bass_mask])
-        mid = np.sum(fft_mag[mid_mask])
-        treble = np.sum(fft_mag[treble_mask])
-
-        total = bass + mid + treble
-        if total > 0:
-            bass = min(1.0, bass / (total * 0.4))
-            mid = min(1.0, mid / (total * 0.4))
-            treble = min(1.0, treble / (total * 0.4))
-
-        return bass, mid, treble
-
-    def get_spectrum(self, data, num_bands):
-        """Obtiene espectro de frecuencias"""
-        fft = np.fft.rfft(data)
-        fft_mag = np.abs(fft)
-
-        band_size = len(fft_mag) // num_bands
-        spectrum = []
-
-        for i in range(num_bands):
-            start = i * band_size
-            end = start + band_size
-            band_avg = np.mean(fft_mag[start:end])
-            spectrum.append(band_avg)
-
-        max_val = max(spectrum) if max(spectrum) > 0 else 1
-        normalized = [min(1.0, val / max_val) for val in spectrum]
-
-        return normalized
-
     def _start_parec(self, audio_source):
         """Inicia captura de audio"""
         cmd = [
@@ -270,13 +215,16 @@ class SkydimoCont:
         stream = self.parec_process.stdout.fileno()
         size = CHUNK * 2
         pending = b''
+        timeout = 0.25
 
         while True:
-            ready, _, _ = select.select([stream], [], [], 0.25)
+            ready, _, _ = select.select([stream], [], [], timeout)
             if not ready:
+                timeout = DT  # en silencio se mantiene el ritmo de tramas, para apagarse suave
                 yield np.zeros(CHUNK, dtype=np.int16)
                 continue
 
+            timeout = 0.25
             data = os.read(stream, size - len(pending))
             if not data:
                 raise AudioLostError(f"No se pudo capturar el audio de {audio_source}")
@@ -285,201 +233,13 @@ class SkydimoCont:
                 yield np.frombuffer(pending, dtype=np.int16)
                 pending = b''
 
-    def audio_vu_meter(self, audio_source):
-        """Efecto VU Meter"""
-        print("✓ Efecto: VU Meter", file=sys.stderr)
-        for audio_data in self._audio_frames(audio_source):
-            level = self.get_audio_level(audio_data)
-            num_leds_on = int(level * TOTAL_LEDS)
-
-            colors = []
-            for i in range(TOTAL_LEDS):
-                if i < num_leds_on:
-                    ratio = i / TOTAL_LEDS
-                    if ratio < 0.5:
-                        colors.append((0, 255, 0))
-                    elif ratio < 0.75:
-                        colors.append((255, 255, 0))
-                    else:
-                        colors.append((255, 0, 0))
-                else:
-                    colors.append((0, 0, 0))
-
-            self.send_colors(colors)
-
-    def audio_visualizer(self, audio_source):
-        """Efecto Visualizer - Espectro"""
-        print("✓ Efecto: Visualizer", file=sys.stderr)
-        for audio_data in self._audio_frames(audio_source):
-            spectrum = self.get_spectrum(audio_data, TOTAL_LEDS)
-
-            colors = []
-            for i, level in enumerate(spectrum):
-                hue = i / TOTAL_LEDS
-                r, g, b = colorsys.hsv_to_rgb(hue, 1.0, level)
-                colors.append((int(r * 255), int(g * 255), int(b * 255)))
-
-            self.send_colors(colors)
-
-    def audio_party(self, audio_source):
-        """Efecto Party - Colores aleatorios con beats"""
-        print("✓ Efecto: Party", file=sys.stderr)
-        current_color = (255, 0, 0)
-        last_beat_time = time.time()
-
-        for audio_data in self._audio_frames(audio_source):
-            level = self.get_audio_level(audio_data)
-
-            if level > 0.6 and (time.time() - last_beat_time) > 0.3:
-                current_color = (
-                    random.randint(0, 255),
-                    random.randint(0, 255),
-                    random.randint(0, 255)
-                )
-                last_beat_time = time.time()
-
-            brightness_factor = 0.3 + (level * 0.7)
-            colors = [(
-                int(current_color[0] * brightness_factor),
-                int(current_color[1] * brightness_factor),
-                int(current_color[2] * brightness_factor)
-            )] * TOTAL_LEDS
-
-            self.send_colors(colors)
-
-    def audio_star(self, audio_source):
-        """Efecto Star - Estrella desde el centro"""
-        print("✓ Efecto: Star", file=sys.stderr)
-        for audio_data in self._audio_frames(audio_source):
-            level = self.get_audio_level(audio_data)
-
-            colors = []
-            center = TOTAL_LEDS // 2
-
-            for i in range(TOTAL_LEDS):
-                distance = abs(i - center) / center
-                brightness = max(0, level - distance)
-                colors.append((
-                    int(255 * brightness),
-                    int(200 * brightness),
-                    int(50 * brightness)
-                ))
-
-            self.send_colors(colors)
-
-    def audio_sync(self, audio_source):
-        """Efecto Sync - RGB por bandas"""
-        print("✓ Efecto: Sync", file=sys.stderr)
-        for audio_data in self._audio_frames(audio_source):
-            bass, mid, treble = self.get_frequency_bands(audio_data)
-
-            colors = [(int(bass * 255), int(mid * 255), int(treble * 255))] * TOTAL_LEDS
-            self.send_colors(colors)
-
-    def audio_sine(self, audio_source):
-        """Efecto Sine - Onda sinusoidal"""
-        print("✓ Efecto: Sine", file=sys.stderr)
-        offset = 0
-
-        for audio_data in self._audio_frames(audio_source):
-            level = self.get_audio_level(audio_data)
-
-            colors = []
-            for i in range(TOTAL_LEDS):
-                position = (i + offset) / TOTAL_LEDS * 2 * math.pi
-                sine_value = (math.sin(position) + 1) / 2
-                brightness = sine_value * level
-                colors.append((
-                    int(50 * brightness),
-                    int(200 * brightness),
-                    int(255 * brightness)
-                ))
-
-            self.send_colors(colors)
-            offset += level * 5
-
-    def audio_bubbles(self, audio_source):
-        """Efecto Bubbles - Burbujas con ritmo"""
-        print("✓ Efecto: Bubbles", file=sys.stderr)
-        bubbles = []
-
-        for audio_data in self._audio_frames(audio_source):
-            level = self.get_audio_level(audio_data)
-
-            if level > 0.5 and random.random() < level:
-                bubble_pos = random.randint(0, TOTAL_LEDS - 1)
-                bubble_color = (
-                    random.randint(100, 255),
-                    random.randint(100, 255),
-                    random.randint(100, 255)
-                )
-                bubbles.append([bubble_pos, bubble_color, 1.0])
-
-            colors = [(0, 0, 0)] * TOTAL_LEDS
-            new_bubbles = []
-
-            for bubble in bubbles:
-                pos, color, life = bubble
-                life -= 0.02
-
-                if life > 0:
-                    if 0 <= pos < TOTAL_LEDS:
-                        colors[pos] = (
-                            int(color[0] * life),
-                            int(color[1] * life),
-                            int(color[2] * life)
-                        )
-                    new_bubbles.append([pos, color, life])
-
-            bubbles = new_bubbles
-            self.send_colors(colors)
-
-    def audio_circles(self, audio_source):
-        """Efecto Circles - Círculos concéntricos"""
-        print("✓ Efecto: Circles", file=sys.stderr)
-        phase = 0
-
-        for audio_data in self._audio_frames(audio_source):
-            level = self.get_audio_level(audio_data)
-
-            colors = []
-            center = TOTAL_LEDS // 2
-
-            for i in range(TOTAL_LEDS):
-                distance = abs(i - center)
-                wave = math.sin((distance - phase) * 0.3)
-                brightness = max(0, wave * level)
-                colors.append((
-                    int(255 * brightness),
-                    int(50 * brightness),
-                    int(200 * brightness)
-                ))
-
-            self.send_colors(colors)
-            phase += level * 2
-
-    def audio_pulse(self, audio_source):
-        """Efecto Pulse - Color que pulsa con bajos"""
-        print("✓ Efecto: Pulse", file=sys.stderr)
-        smooth_intensity = 0.0
-
-        for audio_data in self._audio_frames(audio_source):
-            bass, mid, treble = self.get_frequency_bands(audio_data)
-
-            target_intensity = bass * 0.8 + mid * 0.2
-            smooth_intensity = smooth_intensity * 0.7 + target_intensity * 0.3
-
-            min_intensity = 0.1
-            final_intensity = min_intensity + (smooth_intensity * (1.0 - min_intensity))
-
-            base_color = self.current_color  # puede cambiar en marcha
-            colors = [(
-                int(base_color[0] * final_intensity),
-                int(base_color[1] * final_intensity),
-                int(base_color[2] * final_intensity)
-            )] * TOTAL_LEDS
-
-            self.send_colors(colors)
+    def audio_effect(self, mode, audio_source):
+        """Ejecuta uno de los efectos de audio_effects.py"""
+        analyzer = AudioAnalyzer()
+        effect = EFFECTS[mode](lambda: self.current_color)
+        print(f"✓ Efecto: {effect.name}", file=sys.stderr)
+        for block in self._audio_frames(audio_source):
+            self.send_colors(effect.frame(analyzer.process(block)))
 
     # ==================== MODO AMBIENT ====================
 
@@ -598,18 +358,7 @@ def run_mode(controller, args):
         controller.static_color()
 
     elif args.mode.startswith('audio_'):
-        effects = {
-            'audio_vu': controller.audio_vu_meter,
-            'audio_visualizer': controller.audio_visualizer,
-            'audio_party': controller.audio_party,
-            'audio_star': controller.audio_star,
-            'audio_sync': controller.audio_sync,
-            'audio_sine': controller.audio_sine,
-            'audio_bubbles': controller.audio_bubbles,
-            'audio_circles': controller.audio_circles,
-            'audio_pulse': controller.audio_pulse,
-        }
-        effects[args.mode](args.audio_source)
+        controller.audio_effect(args.mode, args.audio_source)
 
     elif args.mode == 'ambient':
         if args.area_width > 0 and args.area_height > 0:
@@ -640,10 +389,7 @@ def main():
     parser.add_argument('--brightness', type=float, default=1.0, help='Brillo (0.1-1.0)')
 
     parser.add_argument('--mode', type=str, choices=[
-        'static', 'off',
-        'audio_vu', 'audio_visualizer', 'audio_party', 'audio_star',
-        'audio_sync', 'audio_sine', 'audio_bubbles', 'audio_circles', 'audio_pulse',
-        'ambient'
+        'static', 'off', *EFFECTS, 'ambient'
     ], help='Modo de operación')
 
     # Parámetros para color estático
