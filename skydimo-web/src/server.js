@@ -61,6 +61,7 @@ function getStatus() {
         effect: activeEffect ? activeEffect.mode : null,
         area: (activeEffect && activeEffect.params.area) || null,
         lightsOn: activeEffect !== null,
+        resume: resumeEffect ? resumeEffect.mode : null, // se retomará al reconectar
         overlay: ambientOverlay,
         brightness: currentBrightness,
         color: currentColor,

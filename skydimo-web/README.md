@@ -1,17 +1,17 @@
-# 🎨 Skydimo Web Control
+# Skydimo Web Control
 
 Interfaz web para controlar las luces LED Skydimo SK0127 (65 LEDs alrededor del monitor) en Linux, con Node.js y Python.
 
-## ✨ Características
+## Características
 
-- 🎵 **9 efectos de música** que siguen el compás: detectan el tempo y marcan cada pulso.
-- 🖥️ **Modo Ambient**: las luces toman el color de los bordes de la pantalla completa o de un área elegida con el ratón. Una superposición en pantalla permite comprobar de dónde sale cada color.
-- 🎨 **Color fijo**, con brillo y color que cambian al momento, sin reiniciar el efecto.
-- 🔌 **Detección automática de las luces**, aunque cambie el número de puerto. Si se desconectan, la web lo indica y, al volver a conectarlas, retoma el efecto que estaba activo.
-- 🔄 **Estado en tiempo real** en la web (Socket.IO), sin recargar la página.
-- 🔒 **Solo local**: por defecto solo acepta conexiones desde la propia computadora.
+- **9 efectos de música** que siguen el compás: detectan el tempo y marcan cada pulso.
+- **Modo Ambient**: las luces toman el color de los bordes de la pantalla completa o de un área elegida con el ratón. Una superposición en pantalla permite comprobar de dónde sale cada color.
+- **Color fijo**, con brillo y color que cambian al momento, sin reiniciar el efecto.
+- **Detección automática de las luces**, aunque cambie el número de puerto. Si se desconectan, la web lo indica y, al volver a conectarlas, retoma el efecto que estaba activo.
+- **Estado en tiempo real** en la web (Socket.IO), sin recargar la página.
+- **Solo local**: por defecto solo acepta conexiones desde la propia computadora.
 
-## 📋 Requisitos
+## Requisitos
 
 - **Linux con X11.** El modo Ambient captura la pantalla con `mss`, que no funciona en Wayland.
 - **Node.js y npm.**
@@ -25,7 +25,7 @@ Interfaz web para controlar las luces LED Skydimo SK0127 (65 LEDs alrededor del 
   - `slop` (recomendado), `scrot` o `xdotool` para elegir un área personalizada.
   - GTK 3 para el Python del sistema (`python3-gi`, `gir1.2-gtk-3.0`) para la superposición de Ambient. Viene instalado en escritorios como Cinnamon o GNOME.
 
-## 🚀 Instalación
+## Instalación
 
 Desde `skydimo-web/`:
 
@@ -36,7 +36,7 @@ Desde `skydimo-web/`:
 
 El entorno de Python queda en `.venv/`, en la raíz del proyecto. El servidor lo usa directamente, sin activarlo.
 
-## 🎮 Uso
+## Uso
 
 ```bash
 cd skydimo-web
@@ -57,7 +57,14 @@ HOST=0.0.0.0 npm start
 
 No hay contraseña: cualquiera en esa red podrá controlar las luces.
 
-## 🎨 Modos
+### La web
+
+- **A la izquierda**, las secciones: Música, Ambient, Color fijo, Configuración y Registro. En pantallas estrechas pasan arriba, en dos filas. La web recuerda la última que abriste y, si hay algo encendido, abre la de ese modo.
+- **Arriba**, siempre a la vista: el estado de las luces, lo que muestran ahora (con el color, si es uno solo), el brillo y el interruptor para encender o apagar. Encender usa el último color fijo.
+- **Sin luces o sin servidor**, esa franja se vuelve ámbar o roja y los modos quedan desactivados hasta que vuelvan. Si las luces se desconectan con un efecto encendido, el interruptor muestra «En espera»: el efecto se retoma al reconectarlas, y apagarlo lo cancela.
+- **Claro u oscuro**, según la preferencia del sistema.
+
+## Modos
 
 ### Efectos de música
 
@@ -77,20 +84,20 @@ En canciones muy lentas (unos 75 BPM) pueden marcar el doble de pulsos.
 
 ### Ambient
 
-- **Iniciar Ambient**: captura el monitor elegido en Configuración.
-- **Área Personalizada**: eliges con el ratón la zona que se captura; por ejemplo, un video sin sus barras negras.
-- **Mostrar superposición**: dibuja en pantalla la zona de la que sale cada LED y, a su lado, el color calculado. No altera lo que se captura y deja pasar los clics. Se recuerda al volver a Ambient mientras el servidor siga abierto.
+- **Pantalla completa**: captura el monitor elegido en Configuración.
+- **Área personalizada**: eliges con el ratón la zona que se captura; por ejemplo, un video sin sus barras negras.
+- **Mostrar superposición** (interruptor): dibuja en pantalla la zona de la que sale cada LED y, a su lado, el color calculado. No altera lo que se captura y deja pasar los clics. Se recuerda al volver a Ambient mientras el servidor siga abierto.
 
 ### Color fijo
 
 Elige un color con el selector o con los colores predefinidos. Las luces lo mantienen hasta que se apaguen o se elija otro modo.
 
-## 🎛️ Brillo y color
+## Brillo y color
 
 - **El brillo** se aplica al momento a cualquier efecto. El mínimo es 10 %.
 - **El color** cambia al momento en Color fijo y en Pulse. Con cualquier otro efecto activo, elegir un color pasa a Color fijo.
 
-## ⚙️ Configuración
+## Configuración
 
 ### En la web
 
@@ -120,7 +127,7 @@ Las rutas de `/dev/serial/by-path/` dependen del puerto USB físico. Para verlas
 ls -l /dev/serial/by-path/
 ```
 
-## 🔧 API REST
+## API REST
 
 Todas las peticiones con cuerpo usan JSON. Las que encienden un efecto responden **503** si las luces no están conectadas.
 
@@ -133,6 +140,7 @@ Todas las peticiones con cuerpo usan JSON. Las que encienden un efecto responden
   "effect": "audio_vu",
   "area": null,
   "lightsOn": true,
+  "resume": null,
   "overlay": false,
   "brightness": 1,
   "color": { "r": 255, "g": 0, "b": 0 },
@@ -144,7 +152,7 @@ Todas las peticiones con cuerpo usan JSON. Las que encienden un efecto responden
 }
 ```
 
-`effect` es `static`, `ambient`, uno de los efectos de música (`audio_vu`, `audio_visualizer`, `audio_party`, `audio_star`, `audio_sync`, `audio_sine`, `audio_bubbles`, `audio_circles`, `audio_pulse`) o `null` si están apagadas. `area` tiene el área personalizada de Ambient, si la hay.
+`effect` es `static`, `ambient`, uno de los efectos de música (`audio_vu`, `audio_visualizer`, `audio_party`, `audio_star`, `audio_sync`, `audio_sine`, `audio_bubbles`, `audio_circles`, `audio_pulse`) o `null` si están apagadas. `area` tiene el área personalizada de Ambient, si la hay. `resume` es el modo que se retomará cuando vuelvan a conectarse las luces, o `null`.
 
 El mismo estado se envía por Socket.IO con el evento `status` cada vez que cambia. Los mensajes del controlador llegan con el evento `log`.
 
@@ -181,7 +189,7 @@ curl -X POST http://localhost:3000/api/effects/audio/1
 | `POST /api/config/monitor` | `{"monitor": 1}` | Monitor para Ambient |
 | `POST /api/config/audio-source` | `{"source": "@DEFAULT_MONITOR@"}` | Fuente de los efectos de música |
 
-## 📁 Estructura
+## Estructura
 
 ```
 skydimo/
@@ -212,7 +220,7 @@ navegador ──REST + Socket.IO──> server.js ──lanza──> skydimo_con
 - El brillo, el color y la superposición se envían al efecto en marcha por su entrada estándar, sin reiniciarlo.
 - El servidor comprueba cada segundo si las luces siguen conectadas y las busca cuando aparece un dispositivo nuevo.
 
-## 🧪 Pruebas
+## Pruebas
 
 Desde `skydimo-web/`:
 
@@ -222,7 +230,7 @@ Desde `skydimo-web/`:
 
 Prueban la detección de puertos, el controlador contra unas luces simuladas, el seguimiento del ritmo con música sintética y la correspondencia entre las zonas de Ambient y los LEDs.
 
-## 🐛 Solución de problemas
+## Solución de problemas
 
 ### La web dice «Luces desconectadas»
 1. Comprueba que estén conectadas y que se detecten:
@@ -256,6 +264,6 @@ Necesita GTK 3 para el Python del sistema (`python3-gi` y `gir1.2-gtk-3.0`). El 
 2. Permite el puerto en el firewall: `sudo ufw allow 3000`.
 3. Comprueba que ambos estén en la misma red.
 
-## 📝 Licencia
+## Licencia
 
 MIT

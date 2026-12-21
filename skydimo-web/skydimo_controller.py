@@ -185,7 +185,7 @@ class SkydimoCont:
 
     def static_color(self):
         """Color estático: reenvía el color actual hasta que se detenga"""
-        print(f"✓ Color estático: RGB{self.current_color}", file=sys.stderr)
+        print(f"Color estático: RGB{self.current_color}", file=sys.stderr)
         while True:
             self.updated.clear()
             self.send_colors([self.current_color] * TOTAL_LEDS)
@@ -249,7 +249,7 @@ class SkydimoCont:
         """Ejecuta uno de los efectos de audio_effects.py"""
         analyzer = AudioAnalyzer()
         effect = EFFECTS[mode](lambda: self.current_color)
-        print(f"✓ Efecto: {effect.name}", file=sys.stderr)
+        print(f"Efecto: {effect.name}", file=sys.stderr)
         for block in self._audio_frames(audio_source):
             self.send_colors(effect.frame(analyzer.process(block)))
 
@@ -257,7 +257,7 @@ class SkydimoCont:
 
     def ambient_mode(self, monitor_config):
         """Modo ambient - Sincronización con pantalla"""
-        print("✓ Modo Ambient: {width}x{height} en ({left}, {top})".format(**monitor_config), file=sys.stderr)
+        print("Modo Ambient: {width}x{height} en ({left}, {top})".format(**monitor_config), file=sys.stderr)
         cells = ambient_cells(monitor_config['width'], monitor_config['height'])
         with mss.MSS() as sct:
             prev_colors = [(0, 0, 0)] * TOTAL_LEDS
@@ -282,7 +282,7 @@ class SkydimoCont:
                 area = {k: area[k] for k in ('left', 'top', 'width', 'height')}
                 print(json.dumps({'area': area, 'cells': cells, 'zones': AMBIENT_ZONES, 'depth': DEPTH}),
                       file=self.overlay.stdin, flush=True)
-                print("✓ Superposición visible", file=sys.stderr)
+                print("Superposición visible", file=sys.stderr)
             print(json.dumps({'colors': colors}), file=self.overlay.stdin, flush=True)
         except OSError as e:
             print(f"ERROR: No se pudo mostrar la superposición: {e}", file=sys.stderr)
@@ -298,7 +298,7 @@ class SkydimoCont:
             overlay.wait(timeout=2)
         except (OSError, subprocess.TimeoutExpired):
             overlay.kill()
-        print("✓ Superposición oculta", file=sys.stderr)
+        print("Superposición oculta", file=sys.stderr)
 
     def _capture_and_process(self, sct, monitor, prev_colors):
         """Captura y procesa pantalla"""

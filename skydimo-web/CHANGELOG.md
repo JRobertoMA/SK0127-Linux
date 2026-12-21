@@ -3,13 +3,14 @@
 ## 2026-12-21
 
 ### Añadido
+- **Interfaz web nueva**, sobria como los ajustes del sistema y sin emojis: secciones en una barra lateral, una franja fija con el estado, lo que suena, el brillo y un interruptor de encendido, y tema claro u oscuro según el sistema. Sin luces o sin servidor, la franja cambia de color y los modos se desactivan. Muestra «En espera» cuando un efecto se retomará al reconectar las luces.
+- **`resume` en el estado** (`GET /api/status`): el modo que se retomará al reconectar las luces.
 - **Efectos de música al compás.** Un análisis nuevo (`audio_analysis.py`) estima el tempo y lleva un reloj de pulsos; los niveles suben rápido, bajan despacio y se ajustan solos al volumen. Los efectos pasan a `audio_effects.py`.
 - **Superposición de Ambient** (`ambient_overlay.py`): muestra en pantalla la zona de la que sale cada LED y su color calculado. Se activa con un botón en la web o con `POST /api/effects/ambient/overlay`.
 - **Detección de las luces por su respuesta** a la consulta de modelo (`SK0127`) y por su puerto físico (`/dev/serial/by-path`), aunque cambie el número de `/dev/ttyUSB*`.
 - **`config.json`**, con `preferred_port` y `excluded_ports`. Los puertos excluidos nunca se abren.
 - **Aviso de conexión** en la web («Luces conectadas», «Luces desconectadas» o «Sin conexión con el servidor») que se actualiza solo, sin recargar la página.
 - **Retomar el efecto** al volver a conectar las luces.
-- **La web resalta el efecto activo**, incluidos los botones de Ambient.
 - **Pruebas** en `tests/`: puertos, controlador con luces simuladas, ritmo y efectos, y zonas de Ambient.
 - **Entorno de Python propio** en `.venv/` (`requirements.txt`). `install.sh` lo crea y el servidor lo usa sin activarlo.
 

@@ -3,189 +3,218 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Skydimo Control</title>
+    <meta name="color-scheme" content="light dark">
+    <title>Skydimo Web Control</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <header class="header">
-            <h1>🎨 Skydimo Control</h1>
-            <div class="status-indicator">
-                <span class="status-dot" id="statusDot"></span>
-                <span id="statusText" role="status">Conectando...</span>
-            </div>
-        </header>
+    <svg class="sprite" aria-hidden="true">
+        <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+        <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+        <symbol id="i-color" viewBox="0 0 24 24"><path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0z"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+        <symbol id="i-log" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+        <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+    </svg>
 
-        <!-- Main Controls -->
-        <main class="main-content">
-            <!-- Configuración -->
-            <section class="control-section config-section">
-                <h2>⚙️ Configuración</h2>
-                <div class="config-grid">
-                    <div class="config-item">
-                        <label for="portSelect">
-                            <span class="icon">🔌</span>
-                            Puerto USB:
-                        </label>
-                        <select id="portSelect" class="config-select">
-                            <option value="">Cargando...</option>
-                        </select>
-                    </div>
-
-                    <div class="config-item">
-                        <label for="monitorSelect">
-                            <span class="icon">🖥️</span>
-                            Monitor:
-                        </label>
-                        <select id="monitorSelect" class="config-select">
-                            <option value="">Cargando...</option>
-                        </select>
-                    </div>
-
-                    <div class="config-item">
-                        <label for="audioSelect">
-                            <span class="icon">🎵</span>
-                            Audio:
-                        </label>
-                        <select id="audioSelect" class="config-select">
-                            <option value="">Cargando...</option>
-                        </select>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Power & Brightness -->
-            <section class="control-section">
-                <h2>Control Principal</h2>
-                <div class="power-controls">
-                    <button class="btn btn-power" id="btnPower">
-                        <span class="icon">💡</span>
-                        <span id="powerText">Encender</span>
-                    </button>
-                    <button class="btn btn-danger" id="btnOff">
-                        <span class="icon">⚫</span>
-                        Apagar
-                    </button>
-                </div>
-
-                <div class="brightness-control">
-                    <label for="brightnessSlider">
-                        <span class="icon">☀️</span>
-                        Brillo: <span id="brightnessValue">100%</span>
-                    </label>
-                    <input type="range" id="brightnessSlider" min="10" max="100" value="100">
-                </div>
-            </section>
-
-            <!-- Color Picker -->
-            <section class="control-section">
-                <h2>Color Estático</h2>
-                <div class="color-picker-container">
-                    <input type="color" id="colorPicker" value="#ff0000">
-                    <button class="btn btn-primary" id="btnSetColor">
-                        <span class="icon">🎨</span>
-                        Aplicar Color
-                    </button>
-                </div>
-
-                <div class="preset-colors">
-                    <button class="color-btn" style="background: #ff0000" data-color="#ff0000"></button>
-                    <button class="color-btn" style="background: #00ff00" data-color="#00ff00"></button>
-                    <button class="color-btn" style="background: #0000ff" data-color="#0000ff"></button>
-                    <button class="color-btn" style="background: #ffff00" data-color="#ffff00"></button>
-                    <button class="color-btn" style="background: #00ffff" data-color="#00ffff"></button>
-                    <button class="color-btn" style="background: #ff00ff" data-color="#ff00ff"></button>
-                    <button class="color-btn" style="background: #ffffff" data-color="#ffffff"></button>
-                    <button class="color-btn" style="background: #ff8800" data-color="#ff8800"></button>
-                </div>
-            </section>
-
-            <!-- Audio Effects -->
-            <section class="control-section">
-                <h2>🎵 Efectos de Audio</h2>
-                <div class="effects-grid">
-                    <button class="effect-btn" data-effect="1" data-mode="audio_vu">
-                        <span class="effect-icon">📊</span>
-                        <span class="effect-name">VU Meter</span>
-                    </button>
-                    <button class="effect-btn" data-effect="2" data-mode="audio_visualizer">
-                        <span class="effect-icon">🌈</span>
-                        <span class="effect-name">Visualizer</span>
-                    </button>
-                    <button class="effect-btn" data-effect="3" data-mode="audio_party">
-                        <span class="effect-icon">🎉</span>
-                        <span class="effect-name">Party</span>
-                    </button>
-                    <button class="effect-btn" data-effect="4" data-mode="audio_star">
-                        <span class="effect-icon">⭐</span>
-                        <span class="effect-name">Star</span>
-                    </button>
-                    <button class="effect-btn" data-effect="5" data-mode="audio_sync">
-                        <span class="effect-icon">🎶</span>
-                        <span class="effect-name">Sync</span>
-                    </button>
-                    <button class="effect-btn" data-effect="6" data-mode="audio_sine">
-                        <span class="effect-icon">〰️</span>
-                        <span class="effect-name">Sine</span>
-                    </button>
-                    <button class="effect-btn" data-effect="7" data-mode="audio_bubbles">
-                        <span class="effect-icon">🫧</span>
-                        <span class="effect-name">Bubbles</span>
-                    </button>
-                    <button class="effect-btn" data-effect="8" data-mode="audio_circles">
-                        <span class="effect-icon">⭕</span>
-                        <span class="effect-name">Circles</span>
-                    </button>
-                    <button class="effect-btn" data-effect="9" data-mode="audio_pulse">
-                        <span class="effect-icon">💓</span>
-                        <span class="effect-name">Pulse</span>
-                    </button>
-                </div>
-            </section>
-
-            <!-- Ambient Mode -->
-            <section class="control-section">
-                <h2>🖥️ Modo Ambient</h2>
-                <p class="help-text">Sincroniza las luces con los colores de los bordes de tu pantalla</p>
-
-                <div class="ambient-buttons">
-                    <button class="btn btn-ambient" id="btnAmbient">
-                        <span class="icon">🖥️</span>
-                        <span>Iniciar Ambient</span>
-                    </button>
-                    <button class="btn btn-ambient-custom" id="btnAmbientCustom">
-                        <span class="icon">✂️</span>
-                        <span>Área Personalizada</span>
-                    </button>
-                </div>
-
-                <button class="btn btn-overlay" id="btnOverlay" aria-pressed="false">
-                    <span class="icon">👁️</span>
-                    <span id="overlayText">Mostrar superposición</span>
+    <div class="app">
+        <nav class="sidebar" aria-label="Secciones">
+            <p class="app-name">Skydimo</p>
+            <div class="nav-list" role="tablist" aria-orientation="vertical">
+                <button class="nav-item" role="tab" id="tab-music" data-view="music" aria-controls="view-music">
+                    <svg class="icon"><use href="#i-music"/></svg><span>Música</span>
                 </button>
-                <p class="hint">Marca en pantalla de qué zona sale cada LED y el color que calcula.</p>
+                <button class="nav-item" role="tab" id="tab-ambient" data-view="ambient" aria-controls="view-ambient">
+                    <svg class="icon"><use href="#i-monitor"/></svg><span>Ambient</span>
+                </button>
+                <button class="nav-item" role="tab" id="tab-color" data-view="color" aria-controls="view-color">
+                    <svg class="icon"><use href="#i-color"/></svg><span>Color fijo</span>
+                </button>
+                <button class="nav-item" role="tab" id="tab-settings" data-view="settings" aria-controls="view-settings">
+                    <svg class="icon"><use href="#i-settings"/></svg><span>Configuración</span>
+                </button>
+                <button class="nav-item" role="tab" id="tab-log" data-view="log" aria-controls="view-log">
+                    <svg class="icon"><use href="#i-log"/></svg><span>Registro</span>
+                </button>
+            </div>
+        </nav>
 
-                <div class="ambient-info" id="ambientInfo" style="display: none;">
-                    <p class="info-text">
-                        <strong>Área actual:</strong> <span id="ambientAreaText">-</span>
+        <main class="content">
+            <header class="status-bar">
+                <div class="status-text">
+                    <p class="connection" role="status">
+                        <span class="status-dot" id="statusDot"></span>
+                        <span id="statusText">Conectando con el servidor…</span>
+                    </p>
+                    <p class="now">
+                        <span class="now-label">Ahora</span>
+                        <span class="now-chip" id="nowChip" hidden></span><span id="nowText">Apagadas</span>
                     </p>
                 </div>
-            </section>
 
-            <!-- Status Log -->
-            <section class="control-section log-section">
-                <h2>📋 Registro</h2>
-                <div class="log-container" id="logContainer">
-                    <div class="log-message">Sistema iniciado</div>
+                <div class="brightness">
+                    <label for="brightnessSlider">Brillo</label>
+                    <input type="range" id="brightnessSlider" min="10" max="100" value="100">
+                    <output id="brightnessValue" for="brightnessSlider">100 %</output>
+                </div>
+
+                <button class="switch" id="powerSwitch" role="switch" aria-checked="false" aria-label="Luces">
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                    <span class="switch-label" id="powerText">Apagadas</span>
+                </button>
+            </header>
+
+            <p class="alert" id="alertText" role="alert" hidden></p>
+
+            <section class="view" id="view-music" role="tabpanel" aria-labelledby="tab-music">
+                <h1>Efectos de música</h1>
+                <p class="lead">Siguen el ritmo de lo que suena en tu computadora. Tardan unos segundos en encontrar el compás.</p>
+                <div class="tiles">
+                    <button class="tile effect-btn" data-effect="1" data-mode="audio_vu" aria-pressed="false">
+                        <span class="tile-name">VU Meter</span>
+                        <span class="tile-desc">El volumen sube por los lados hacia el centro.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="2" data-mode="audio_visualizer" aria-pressed="false">
+                        <span class="tile-name">Visualizer</span>
+                        <span class="tile-desc">Graves abajo y agudos arriba.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="3" data-mode="audio_party" aria-pressed="false">
+                        <span class="tile-name">Party</span>
+                        <span class="tile-desc">Franjas que cambian de color en cada pulso.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="4" data-mode="audio_star" aria-pressed="false">
+                        <span class="tile-name">Star</span>
+                        <span class="tile-desc">Un destello que se abre desde el centro con los graves.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="5" data-mode="audio_sync" aria-pressed="false">
+                        <span class="tile-name">Sync</span>
+                        <span class="tile-desc">Un cometa del color de la nota que salta en cada pulso.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="6" data-mode="audio_sine" aria-pressed="false">
+                        <span class="tile-name">Sine</span>
+                        <span class="tile-desc">Una onda que avanza un paso por pulso.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="7" data-mode="audio_bubbles" aria-pressed="false">
+                        <span class="tile-name">Bubbles</span>
+                        <span class="tile-desc">Una burbuja por pulso, alternando de lado.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="8" data-mode="audio_circles" aria-pressed="false">
+                        <span class="tile-name">Circles</span>
+                        <span class="tile-desc">Un anillo del centro a los extremos en cada pulso.</span>
+                    </button>
+                    <button class="tile effect-btn" data-effect="9" data-mode="audio_pulse" aria-pressed="false">
+                        <span class="tile-name">Pulse</span>
+                        <span class="tile-desc">Tu color fijo late con la música.</span>
+                    </button>
                 </div>
             </section>
-        </main>
 
-        <!-- Footer -->
-        <footer class="footer">
-            <p>Skydimo LED Control v1.0 | Node.js + Python</p>
-        </footer>
+            <section class="view" id="view-ambient" role="tabpanel" aria-labelledby="tab-ambient" hidden>
+                <h1>Ambient</h1>
+                <p class="lead">Las luces toman el color de los bordes de la pantalla.</p>
+                <div class="tiles tiles-wide">
+                    <button class="tile" id="btnAmbient" aria-pressed="false">
+                        <span class="tile-name">Pantalla completa</span>
+                        <span class="tile-desc" id="ambientMonitorText">Monitor 1</span>
+                    </button>
+                    <button class="tile" id="btnAmbientCustom" aria-pressed="false">
+                        <span class="tile-name" id="ambientCustomName">Área personalizada</span>
+                        <span class="tile-desc" id="ambientCustomText">Elige con el ratón la zona que se captura.</span>
+                    </button>
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <div class="row-text">
+                            <span class="row-title" id="overlayTitle">Mostrar superposición</span>
+                            <span class="row-sub">Marca en pantalla de qué zona sale cada LED y el color que calcula.</span>
+                        </div>
+                        <button class="switch" id="overlaySwitch" role="switch" aria-checked="false" aria-labelledby="overlayTitle">
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                        </button>
+                    </div>
+                    <div class="row" id="ambientInfo" hidden>
+                        <div class="row-text">
+                            <span class="row-title">Área en uso</span>
+                            <span class="row-sub" id="ambientAreaText">-</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-color" role="tabpanel" aria-labelledby="tab-color" hidden>
+                <h1>Color fijo</h1>
+                <p class="lead">Las luces mantienen un color hasta que elijas otro modo. También es el color de Pulse.</p>
+                <div class="swatches">
+                    <button class="swatch color-btn" style="--swatch: #ff0000" data-color="#ff0000"><span class="swatch-chip"></span>Rojo</button>
+                    <button class="swatch color-btn" style="--swatch: #ff8800" data-color="#ff8800"><span class="swatch-chip"></span>Naranja</button>
+                    <button class="swatch color-btn" style="--swatch: #ffff00" data-color="#ffff00"><span class="swatch-chip"></span>Amarillo</button>
+                    <button class="swatch color-btn" style="--swatch: #00ff00" data-color="#00ff00"><span class="swatch-chip"></span>Verde</button>
+                    <button class="swatch color-btn" style="--swatch: #00ffff" data-color="#00ffff"><span class="swatch-chip"></span>Cian</button>
+                    <button class="swatch color-btn" style="--swatch: #0000ff" data-color="#0000ff"><span class="swatch-chip"></span>Azul</button>
+                    <button class="swatch color-btn" style="--swatch: #ff00ff" data-color="#ff00ff"><span class="swatch-chip"></span>Magenta</button>
+                    <button class="swatch color-btn" style="--swatch: #ffffff" data-color="#ffffff"><span class="swatch-chip"></span>Blanco</button>
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <label class="row-text" for="colorPicker">
+                            <span class="row-title">Otro color</span>
+                            <span class="row-sub" id="colorHex">#FF0000</span>
+                        </label>
+                        <div class="row-actions">
+                            <input type="color" id="colorPicker" value="#ff0000">
+                            <button class="button primary" id="btnSetColor">Aplicar</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+                <h1>Configuración</h1>
+                <p class="lead">Se elige todo automáticamente. Cámbialo solo si algo no funciona como esperas.</p>
+                <div class="group">
+                    <div class="row">
+                        <label class="row-text" for="portSelect">
+                            <span class="row-title">Puerto USB</span>
+                            <span class="row-sub">Se detecta solo al conectar las luces.</span>
+                        </label>
+                        <select id="portSelect"><option value="">Cargando…</option></select>
+                    </div>
+                    <div class="row">
+                        <label class="row-text" for="monitorSelect">
+                            <span class="row-title">Monitor para Ambient</span>
+                            <span class="row-sub">La pantalla que se captura.</span>
+                        </label>
+                        <select id="monitorSelect"><option value="">Cargando…</option></select>
+                    </div>
+                    <div class="row">
+                        <label class="row-text" for="audioSelect">
+                            <span class="row-title">Fuente de audio</span>
+                            <span class="row-sub">Lo que escuchan los efectos de música.</span>
+                        </label>
+                        <select id="audioSelect"><option value="">Cargando…</option></select>
+                    </div>
+                </div>
+
+                <div class="group">
+                    <div class="row">
+                        <span class="row-text"><span class="row-title">Modelo</span></span>
+                        <span class="row-value" id="modelText">-</span>
+                    </div>
+                    <div class="row">
+                        <span class="row-text"><span class="row-title">Conexión física</span></span>
+                        <span class="row-value mono" id="portPathText">-</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" id="view-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+                <h1>Registro</h1>
+                <p class="lead">Lo que van haciendo el servidor y las luces. Se guardan los últimos 50 mensajes.</p>
+                <ol class="log" id="logContainer"></ol>
+            </section>
+        </main>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>

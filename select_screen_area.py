@@ -123,16 +123,16 @@ def select_area_with_xdotool():
 def main():
     """Intenta diferentes métodos para seleccionar el área"""
 
-    print("⏳ Espera 3 segundos para cambiar de ventana/pestaña...", file=sys.stderr)
+    print("Espera 3 segundos para cambiar de ventana/pestaña...", file=sys.stderr)
     import time
     time.sleep(3)
-    print("✓ Ahora selecciona el área de la pantalla", file=sys.stderr)
+    print("Ahora selecciona el área de la pantalla", file=sys.stderr)
 
     # Intentar con slop (más preciso)
     area = select_area_with_slop()
 
     if area:
-        print("✓ Área seleccionada con slop", file=sys.stderr)
+        print("Área seleccionada con slop", file=sys.stderr)
         print(json.dumps(area))
         return
 
@@ -140,7 +140,7 @@ def main():
     area = select_area_with_scrot()
 
     if area:
-        print("✓ Área seleccionada con scrot", file=sys.stderr)
+        print("Área seleccionada con scrot", file=sys.stderr)
         print(json.dumps(area))
         return
 
@@ -148,7 +148,7 @@ def main():
     area = select_area_with_xdotool()
 
     if area:
-        print("✓ Área seleccionada con xdotool", file=sys.stderr)
+        print("Área seleccionada con xdotool", file=sys.stderr)
         print(json.dumps(area))
         return
 

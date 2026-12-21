@@ -1,0 +1,720 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T22:07:50+00:00",
+  "title": "Design System: Skydimo Web Control",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Lienzo",
+        "canonical": "#f6f6f7",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "canvas-night": {
+        "role": "neutral",
+        "displayName": "Lienzo (noche)",
+        "canonical": "#1d1d20",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Barra lateral",
+        "canonical": "#ebebed",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "sidebar-night": {
+        "role": "neutral",
+        "displayName": "Barra lateral (noche)",
+        "canonical": "#26262a",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Superficie",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "surface-night": {
+        "role": "neutral",
+        "displayName": "Superficie (noche)",
+        "canonical": "#2b2b30",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Superficie al pasar",
+        "canonical": "#f1f1f3",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "surface-hover-night": {
+        "role": "neutral",
+        "displayName": "Superficie al pasar (noche)",
+        "canonical": "#35353b",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Línea fina",
+        "canonical": "#dcdce0",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "hairline-night": {
+        "role": "neutral",
+        "displayName": "Línea fina (noche)",
+        "canonical": "#3b3b42",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1f1f23",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Tinta (noche)",
+        "canonical": "#ececef",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Tinta tenue",
+        "canonical": "#5c5c66",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "ink-muted-night": {
+        "role": "neutral",
+        "displayName": "Tinta tenue (noche)",
+        "canonical": "#a3a3ad",
+        "tonalRamp": [
+          "#1d1d20",
+          "#2b2b30",
+          "#3b3b42",
+          "#5c5c66",
+          "#a3a3ad",
+          "#dcdce0",
+          "#ebebed",
+          "#f6f6f7"
+        ]
+      },
+      "selection-blue": {
+        "role": "primary",
+        "displayName": "Azul de selección",
+        "canonical": "#2f6fd1",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-night": {
+        "role": "primary",
+        "displayName": "Azul de selección (noche)",
+        "canonical": "#5b9bf0",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-hover": {
+        "role": "primary",
+        "displayName": "Azul de selección (hover)",
+        "canonical": "#245dba",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-hover-night": {
+        "role": "primary",
+        "displayName": "Azul de selección (hover) (noche)",
+        "canonical": "#74abf3",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-soft": {
+        "role": "primary",
+        "displayName": "Azul suave",
+        "canonical": "#e3ecfa",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-soft-night": {
+        "role": "primary",
+        "displayName": "Azul suave (noche)",
+        "canonical": "#283a55",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-fill": {
+        "role": "primary",
+        "displayName": "Azul de relleno",
+        "canonical": "#2f6fd1",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "selection-blue-fill-night": {
+        "role": "primary",
+        "displayName": "Azul de relleno (noche)",
+        "canonical": "#2a5ea8",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "on-blue": {
+        "role": "primary",
+        "displayName": "Texto sobre azul",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "on-blue-night": {
+        "role": "primary",
+        "displayName": "Texto sobre azul (noche)",
+        "canonical": "#10151d",
+        "tonalRamp": [
+          "#10213d",
+          "#1b3a6b",
+          "#2a5ea8",
+          "#2f6fd1",
+          "#5b9bf0",
+          "#8fbcf5",
+          "#c3dafa",
+          "#e3ecfa"
+        ]
+      },
+      "connected-green": {
+        "role": "status",
+        "displayName": "Verde conectado",
+        "canonical": "#1d8a4c",
+        "tonalRamp": [
+          "#0b2e1a",
+          "#124d2b",
+          "#1d8a4c",
+          "#2fa863",
+          "#4cc782",
+          "#86dba9",
+          "#bfecd1",
+          "#e6f7ed"
+        ]
+      },
+      "connected-green-night": {
+        "role": "status",
+        "displayName": "Verde conectado (noche)",
+        "canonical": "#4cc782",
+        "tonalRamp": [
+          "#0b2e1a",
+          "#124d2b",
+          "#1d8a4c",
+          "#2fa863",
+          "#4cc782",
+          "#86dba9",
+          "#bfecd1",
+          "#e6f7ed"
+        ]
+      },
+      "no-lights-amber": {
+        "role": "status",
+        "displayName": "Ámbar sin luces",
+        "canonical": "#b7791f",
+        "tonalRamp": [
+          "#3d3220",
+          "#5e4513",
+          "#8a5d16",
+          "#b7791f",
+          "#e2b04a",
+          "#ecca85",
+          "#f5e1b8",
+          "#fbf1df"
+        ]
+      },
+      "no-lights-amber-night": {
+        "role": "status",
+        "displayName": "Ámbar sin luces (noche)",
+        "canonical": "#e2b04a",
+        "tonalRamp": [
+          "#3d3220",
+          "#5e4513",
+          "#8a5d16",
+          "#b7791f",
+          "#e2b04a",
+          "#ecca85",
+          "#f5e1b8",
+          "#fbf1df"
+        ]
+      },
+      "no-lights-amber-soft": {
+        "role": "status",
+        "displayName": "Ámbar suave",
+        "canonical": "#fbf1df",
+        "tonalRamp": [
+          "#3d3220",
+          "#5e4513",
+          "#8a5d16",
+          "#b7791f",
+          "#e2b04a",
+          "#ecca85",
+          "#f5e1b8",
+          "#fbf1df"
+        ]
+      },
+      "no-lights-amber-soft-night": {
+        "role": "status",
+        "displayName": "Ámbar suave (noche)",
+        "canonical": "#3d3220",
+        "tonalRamp": [
+          "#3d3220",
+          "#5e4513",
+          "#8a5d16",
+          "#b7791f",
+          "#e2b04a",
+          "#ecca85",
+          "#f5e1b8",
+          "#fbf1df"
+        ]
+      },
+      "no-server-red": {
+        "role": "status",
+        "displayName": "Rojo sin servidor",
+        "canonical": "#c42b2b",
+        "tonalRamp": [
+          "#4a2626",
+          "#6e1717",
+          "#9a2020",
+          "#c42b2b",
+          "#ef6b6b",
+          "#f49c9c",
+          "#f8c9c9",
+          "#fbe9e9"
+        ]
+      },
+      "no-server-red-night": {
+        "role": "status",
+        "displayName": "Rojo sin servidor (noche)",
+        "canonical": "#ef6b6b",
+        "tonalRamp": [
+          "#4a2626",
+          "#6e1717",
+          "#9a2020",
+          "#c42b2b",
+          "#ef6b6b",
+          "#f49c9c",
+          "#f8c9c9",
+          "#fbe9e9"
+        ]
+      },
+      "no-server-red-soft": {
+        "role": "status",
+        "displayName": "Rojo suave",
+        "canonical": "#fbe9e9",
+        "tonalRamp": [
+          "#4a2626",
+          "#6e1717",
+          "#9a2020",
+          "#c42b2b",
+          "#ef6b6b",
+          "#f49c9c",
+          "#f8c9c9",
+          "#fbe9e9"
+        ]
+      },
+      "no-server-red-soft-night": {
+        "role": "status",
+        "displayName": "Rojo suave (noche)",
+        "canonical": "#4a2626",
+        "tonalRamp": [
+          "#4a2626",
+          "#6e1717",
+          "#9a2020",
+          "#c42b2b",
+          "#ef6b6b",
+          "#f49c9c",
+          "#f8c9c9",
+          "#fbe9e9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título de cada vista."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Modo activo en la franja de estado."
+      },
+      "title-small": {
+        "displayName": "Title small",
+        "purpose": "Nombre de la app y de cada tarjeta de efecto."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto general; títulos de fila en peso 600."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Descripciones, subtítulos, estado de conexión, nombres de muestras."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Registro y valores técnicos."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ambient",
+        "value": "0 1px 2px rgba(20, 20, 30, 0.06), 0 2px 8px rgba(20, 20, 30, 0.04)",
+        "purpose": "Tarjetas de efecto y grupos de filas (claro)."
+      },
+      {
+        "name": "ambient-night",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.3)",
+        "purpose": "Tarjetas de efecto y grupos de filas (oscuro)."
+      },
+      {
+        "name": "switch-thumb",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.3)",
+        "purpose": "Pomo del interruptor."
+      },
+      {
+        "name": "selected-ring",
+        "value": "inset 0 0 0 1px var(--accent)",
+        "purpose": "Muestra de color elegida."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-change",
+        "value": "150ms ease-out",
+        "purpose": "Fondos, bordes y color de navegación, tarjetas, muestras, botones y franja de estado."
+      },
+      {
+        "name": "press",
+        "value": "transform 120ms ease-out, scale(0.98)",
+        "purpose": "Tarjeta pulsada."
+      },
+      {
+        "name": "switch-thumb",
+        "value": "180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Desplazamiento del pomo del interruptor."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none",
+        "purpose": "Con prefers-reduced-motion: reduce se quitan todas las transiciones."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tiles-two-columns",
+        "value": "1000px"
+      },
+      {
+        "name": "narrow",
+        "value": "760px"
+      }
+    ],
+    "focusRing": "outline: 2px solid var(--accent); outline-offset: 2px",
+    "colorScheme": "light dark, por prefers-color-scheme; los tokens -night son los valores del modo oscuro"
+  },
+  "components": [
+    {
+      "name": "Navegación",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Columna de secciones con icono SVG de trazo uniforme; la seleccionada en azul suave.",
+      "html": "<div class=\"ds-nav\"><button class=\"ds-nav-item\" aria-selected=\"true\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\"><path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/></svg><span>Música</span></button><button class=\"ds-nav-item\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"M8 21h8M12 17v4\"/></svg><span>Ambient</span></button></div>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-nav{display:flex;flex-direction:column;gap:2px;width:196px;padding:12px;background:var(--sidebar)}.ds-nav-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:var(--radius-small);color:var(--text-muted);text-align:left;transition:background-color 150ms ease-out,color 150ms ease-out}.ds-nav-item:hover{background:var(--surface-hover);color:var(--text)}.ds-nav-item:active{background:var(--accent-soft)}.ds-nav-item[aria-selected=true]{background:var(--accent-soft);color:var(--text);font-weight:600}.ds-nav-item[aria-selected=true] .ds-icon{color:var(--accent)}.ds-icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Tarjeta de efecto",
+      "kind": "card",
+      "refersTo": "tile",
+      "description": "Botón grande con nombre y una línea de descripción; la activa con relleno azul profundo.",
+      "html": "<div class=\"ds-tiles\"><button class=\"ds-tile ds-active\"><span class=\"ds-tile-name\">VU Meter</span><span class=\"ds-tile-desc\">El volumen sube por los lados hacia el centro.</span></button><button class=\"ds-tile\"><span class=\"ds-tile-name\">Visualizer</span><span class=\"ds-tile-desc\">Graves abajo y agudos arriba.</span></button></div>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-tiles{display:grid;grid-template-columns:repeat(2,220px);gap:12px}.ds-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:96px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);text-align:left;transition:background-color 150ms ease-out,border-color 150ms ease-out,transform 120ms ease-out}.ds-tile:hover{background:var(--surface-hover)}.ds-tile:active{transform:scale(.98)}.ds-tile-name{font-weight:600;font-size:1.07em}.ds-tile-desc{color:var(--text-muted);font-size:.93em}.ds-tile.ds-active,.ds-tile.ds-active:hover{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent-fill)}.ds-tile.ds-active .ds-tile-desc{color:var(--on-accent-fill)}"
+    },
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de una fila de ajustes.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Elegir área</button>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-btn{padding:8px 18px;border-radius:var(--radius-small);border:1px solid var(--border);background:var(--surface);font-weight:600;transition:background-color 150ms ease-out}.ds-btn-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.ds-btn-primary:hover{background:var(--accent-hover)}.ds-btn-primary:active{background:var(--accent-hover)}"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Acción secundaria sobre superficie con borde fino.",
+      "html": "<button class=\"ds-btn\">Pantalla completa</button>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-btn{padding:8px 18px;border-radius:var(--radius-small);border:1px solid var(--border);background:var(--surface);font-weight:600;transition:background-color 150ms ease-out}.ds-btn:hover,.ds-btn:active{background:var(--surface-hover)}"
+    },
+    {
+      "name": "Interruptor",
+      "kind": "custom",
+      "refersTo": "switch-track",
+      "description": "Interruptor de las luces en la franja de estado.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\"><span class=\"ds-track\"><span class=\"ds-thumb\"></span></span><span class=\"ds-switch-label\">Encendidas</span></button>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-switch{display:inline-flex;align-items:center;gap:10px;padding:4px;border-radius:999px}.ds-track{position:relative;width:44px;height:24px;border-radius:999px;background:var(--border);transition:background-color 150ms ease-out;flex:none}.ds-thumb{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform 180ms cubic-bezier(.2,.8,.2,1)}.ds-switch[aria-checked=true] .ds-track{background:var(--accent)}.ds-switch[aria-checked=true] .ds-thumb{transform:translateX(20px)}.ds-switch:hover .ds-track{filter:brightness(1.05)}.ds-switch:active .ds-thumb{transform:translateX(20px) scale(.95)}.ds-switch-label{font-weight:600}"
+    },
+    {
+      "name": "Franja de estado",
+      "kind": "custom",
+      "refersTo": "status-bar-no-lights",
+      "description": "Estado de conexión, modo activo con chip de color en vivo; en ámbar sin luces y en rojo sin servidor.",
+      "html": "<div class=\"ds-status ds-no-lights\"><div><p class=\"ds-conn\"><span class=\"ds-dot\"></span>Luces desconectadas</p><p class=\"ds-now\"><span class=\"ds-now-label\">Ahora</span><span class=\"ds-chip\" style=\"--chip:#ff8a3d\"></span>Color fijo</p></div></div>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-status{display:flex;align-items:center;gap:28px;padding:18px 0;border-bottom:1px solid var(--border);background:var(--bg)}.ds-status.ds-no-lights{padding:14px 18px;border:1px solid var(--warn);border-radius:var(--radius);background:var(--warn-soft)}.ds-conn{display:flex;align-items:center;gap:8px;margin:0;font-size:.93em}.ds-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--warn);background:var(--warn)}.ds-now{display:flex;align-items:baseline;gap:10px;margin:2px 0 0;font-size:1.2em;font-weight:600}.ds-now-label{font-size:.78em;font-weight:400;color:var(--text-muted)}.ds-chip{align-self:center;width:16px;height:16px;border-radius:50%;background:var(--chip);border:1px solid var(--border)}"
+    },
+    {
+      "name": "Grupo de filas",
+      "kind": "card",
+      "refersTo": "group",
+      "description": "Lista agrupada de ajustes, como en los ajustes del sistema.",
+      "html": "<div class=\"ds-group\"><div class=\"ds-row\"><div class=\"ds-row-text\"><span class=\"ds-row-title\">Puerto</span><span class=\"ds-row-sub\">Detectado solo</span></div><select class=\"ds-select\"><option>/dev/ttyUSB0</option></select></div><div class=\"ds-row\"><div class=\"ds-row-text\"><span class=\"ds-row-title\">Monitor</span></div><span class=\"ds-row-value\">Monitor 1</span></div></div>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-group{width:520px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}.ds-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:14px 18px;min-height:64px}.ds-row+.ds-row{border-top:1px solid var(--border)}.ds-row-text{display:flex;flex-direction:column}.ds-row-title{font-weight:600}.ds-row-sub,.ds-row-value{color:var(--text-muted);font-size:.93em}.ds-select{font:inherit;color:inherit;width:220px;padding:8px 32px 8px 12px;border:1px solid var(--border);border-radius:var(--radius-small);background:var(--bg);cursor:pointer}.ds-select:hover{border-color:var(--text-muted)}.ds-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+    },
+    {
+      "name": "Muestra de color",
+      "kind": "chip",
+      "refersTo": "swatch",
+      "description": "Color predefinido; la elegida con borde y anillo azules.",
+      "html": "<div class=\"ds-swatches\"><button class=\"ds-swatch ds-active\"><span class=\"ds-swatch-chip\" style=\"--swatch:#ff2a2a\"></span>Rojo</button><button class=\"ds-swatch\"><span class=\"ds-swatch-chip\" style=\"--swatch:#2a6bff\"></span>Azul</button></div>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-swatches{display:grid;grid-template-columns:repeat(2,92px);gap:12px}.ds-swatch{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);font-size:.93em;transition:background-color 150ms ease-out,border-color 150ms ease-out}.ds-swatch:hover,.ds-swatch:active{background:var(--surface-hover)}.ds-swatch-chip{width:48px;height:48px;border-radius:50%;background:var(--swatch);border:1px solid rgba(0,0,0,.15)}.ds-swatch.ds-active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}"
+    },
+    {
+      "name": "Registro",
+      "kind": "custom",
+      "refersTo": "group",
+      "description": "Lista monoespaciada; líneas neutras, solo los errores en rojo.",
+      "html": "<ul class=\"ds-log\"><li><time>21:04:12</time><span>Efecto iniciado: Sync</span></li><li class=\"ds-error\"><time>21:05:40</time><span>Luces desconectadas</span></li></ul>",
+      "css": ":host{--bg:#f6f6f7;--sidebar:#ebebed;--surface:#fff;--surface-hover:#f1f1f3;--border:#dcdce0;--text:#1f1f23;--text-muted:#5c5c66;--accent:#2f6fd1;--accent-hover:#245dba;--accent-soft:#e3ecfa;--accent-fill:#2f6fd1;--on-accent-fill:#fff;--on-accent:#fff;--ok:#1d8a4c;--warn:#b7791f;--warn-soft:#fbf1df;--error:#c42b2b;--error-soft:#fbe9e9;--shadow:0 1px 2px rgba(20,20,30,.06),0 2px 8px rgba(20,20,30,.04);--radius:10px;--radius-small:7px;font-family:system-ui,-apple-system,'Segoe UI','Noto Sans',Ubuntu,Cantarell,sans-serif;font-size:15px;line-height:1.45;color:var(--text)}@media (prefers-color-scheme:dark){:host{--bg:#1d1d20;--sidebar:#26262a;--surface:#2b2b30;--surface-hover:#35353b;--border:#3b3b42;--text:#ececef;--text-muted:#a3a3ad;--accent:#5b9bf0;--accent-hover:#74abf3;--accent-soft:#283a55;--accent-fill:#2a5ea8;--on-accent:#10151d;--ok:#4cc782;--warn:#e2b04a;--warn-soft:#3d3220;--error:#ef6b6b;--error-soft:#4a2626;--shadow:0 1px 2px rgba(0,0,0,.3)}}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ds-log{list-style:none;margin:0;padding:0;width:520px;font-family:ui-monospace,'DejaVu Sans Mono','Noto Sans Mono',monospace;font-size:.87em;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}.ds-log li{display:grid;grid-template-columns:5.5em 1fr;gap:12px;padding:7px 16px;border-bottom:1px solid var(--border)}.ds-log li:last-child{border-bottom:0}.ds-log time{color:var(--text-muted);font-variant-numeric:tabular-nums}.ds-log .ds-error span{color:var(--error)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El panel de ajustes del escritorio",
+    "overview": "La interfaz se comporta como un panel más de los Ajustes de GNOME o Cinnamon, con la inmediatez de una app de luces como Philips Hue. Superficies neutras del sistema, en claro u oscuro según `prefers-color-scheme`; listas agrupadas con bordes finos; un solo acento azul que marca lo que está elegido. Nada compite con el estado: la franja superior dice siempre si las luces responden, qué está activo y a qué brillo.\n\nEl panel tiene que funcionar igual de noche, cuando el monitor y las propias luces son casi la única iluminación. Por eso el modo oscuro rebaja el relleno de la tarjeta activa a un azul más profundo y nada brilla más de lo necesario. Se rechaza el panel «gamer»: degradados morados, emojis, tarjetas brillantes y colores de estado usados como decoración.",
+    "keyCharacteristics": [
+      "Tipografía del sistema y superficies neutras, sin marca propia.",
+      "Un acento azul solo para selección y acción principal.",
+      "Verde, ámbar y rojo reservados a los estados de conexión.",
+      "Iconos SVG de trazo uniforme solo en la navegación; ningún emoji en ninguna parte.",
+      "Franja de estado fija arriba del contenido, visible en todas las vistas."
+    ],
+    "rules": [
+      {
+        "name": "The Un Solo Azul Rule",
+        "body": "El azul significa «elegido» o «acción principal». Si un elemento azul no está seleccionado ni es el botón principal, sobra.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semáforo Reservado Rule",
+        "body": "Verde, ámbar y rojo solo describen la conexión (y el rojo, los errores). Nunca decoran, nunca marcan un efecto ni una categoría. Sin luces, la franja de estado entera se vuelve ámbar; sin servidor, roja; no basta con cambiar el punto.",
+        "section": "colors"
+      },
+      {
+        "name": "The Noche Tranquila Rule",
+        "body": "En oscuro, el relleno grande (la tarjeta activa) usa el azul profundo #2a5ea8, nunca el azul de selección claro. Las áreas grandes no brillan de noche.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** usar el azul de selección (#2f6fd1 / #5b9bf0) solo para lo elegido, el foco y la acción principal.",
+      "**Do** rellenar la tarjeta activa con el azul profundo (#2a5ea8 en oscuro) y texto blanco.",
+      "**Do** cambiar la franja de estado entera a ámbar sin luces y a roja sin servidor.",
+      "**Do** mostrar el chip de color en vivo en la franja de estado en color fijo y en Pulse.",
+      "**Do** dibujar los iconos de navegación como SVG de 24px de caja, trazo 1.8 y extremos redondeados.",
+      "**Do** pasar la navegación a pestañas de texto en filas que se envuelven por debajo de 760px.",
+      "**Do** respetar `prefers-reduced-motion` y mantener las transiciones en 150ms `ease-out`."
+    ],
+    "donts": [
+      "**Don't** usar emojis ni glifos Unicode como iconos en ninguna parte de la interfaz.",
+      "**Don't** poner iconos fuera de la navegación.",
+      "**Don't** usar verde, ámbar o rojo para decorar, ni para distinguir efectos; el rojo solo marca la falta de servidor y los errores.",
+      "**Don't** colorear las líneas normales del registro; solo los errores van en rojo.",
+      "**Don't** usar degradados, brillos ni sombras marcadas; la profundidad es tonal y la sombra, ambiental.",
+      "**Don't** rellenar áreas grandes con el azul claro de selección en modo oscuro."
+    ]
+  }
+}

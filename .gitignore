@@ -11,3 +11,8 @@ npm-debug.log*
 # Configuración local
 .env
 .env.*
+
+# Impeccable: capturas, borradores y caché locales
+.impeccable/*
+!.impeccable/design.json
+!.impeccable/surfaces/
