@@ -27,7 +27,7 @@ python3 -m unittest tests.test_ports.PortsTest.test_numeros_intercambiados   # u
 python3 skydimo_controller.py --find-port       # puerto y modelo de las luces
 python3 skydimo_controller.py --list-ports      # también --list-monitors, --list-audio
 python3 skydimo_controller.py --mode static --color-r 255 --color-g 0 --color-b 0
-python3 skydimo_controller.py --mode audio_vu --audio-source <fuente>.monitor
+python3 skydimo_controller.py --mode audio_vu       # audio: por defecto, la salida predeterminada
 python3 skydimo_controller.py --mode ambient --monitor 1
 ```
 
@@ -49,7 +49,6 @@ public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)─�
 - **stdout frente a stderr en Python.** Los comandos `--list-*` y `select_screen_area.py` imprimen JSON en stdout, que Node parsea. Cualquier mensaje para humanos debe ir a stderr, o se rompe el parseo.
 - **El estado se difunde** con el evento `status` de Socket.IO (siempre mediante `getStatus()`/`emitStatus()`); la salida de Python se reenvía a la interfaz con el evento `log`.
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
-
 - **Superposición de ambient.** `ambient_overlay.py` (GTK, con `/usr/bin/python3`: el `.venv` no trae GTK) dibuja en pantalla la zona de cada LED y su color. La abre el propio efecto ambient al recibir `{"overlay": true}` y recibe por stdin las zonas de `ambient_cells()` y los colores. Las muestras van fuera de las franjas capturadas (`DEPTH`) para no alterar lo que se mide.
 - **Audio.** `audio_analysis.py` calcula niveles suavizados y un reloj de pulsos (`beat`, `pulse`, `period`) a partir del tempo; `audio_effects.py` dibuja. Los efectos deben moverse con el tiempo (`DT`) o el pulso, no con el volumen de un bloque: así era antes y se veían acelerados y sin ritmo. `PATH` recorre los LEDs en orden físico; `HEIGHT` y `DISTANCE` dan su posición.
 
@@ -74,6 +73,6 @@ El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC Ace
 
 Los scripts de consola originales y el servidor antiguo (`server-old.js`) están fuera del repositorio, en `../skydimo_historico/`. Nada de este proyecto depende de ellos.
 
-## Discrepancias conocidas
+## Documentación
 
-- La documentación está desfasada: `README.md` y `CHANGELOG.md` mencionan `/api/effects/ambient/primary` y `/all`, pero `server.js` solo expone `POST /api/effects/ambient` (con `monitor` y `area` opcionales) y `/api/effects/ambient/custom`.
+`skydimo-web/README.md` (uso, API y solución de problemas) y `skydimo-web/CHANGELOG.md` describen el comportamiento actual: al cambiar un endpoint, un efecto o un requisito, actualízalos también.

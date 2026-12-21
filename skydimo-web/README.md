@@ -1,383 +1,261 @@
 # 🎨 Skydimo Web Control
 
-Interfaz web para controlar las luces LED Skydimo en Linux con Node.js y Python.
+Interfaz web para controlar las luces LED Skydimo SK0127 (65 LEDs alrededor del monitor) en Linux, con Node.js y Python.
 
 ## ✨ Características
 
-- 🌐 **Interfaz web moderna y responsive** - Controla desde cualquier navegador
-- 🎵 **9 efectos de audio reactivos** - VU Meter, Visualizer, Party, Star, Sync, Sine, Bubbles, Circles, Pulse
-- 🖥️ **Modo Ambient mejorado** - Sincronización con pantalla completa o área personalizada
-- 🎨 **Control maestro de color y brillo** - Afecta al efecto activo en tiempo real
-- ⚙️ **Configuración dinámica** - Selecciona puerto USB, monitor y fuente de audio desde la interfaz
-- 🔄 **WebSocket en tiempo real** - Actualizaciones instantáneas del estado
-- 🚀 **Auto-inicio con systemd** - Se inicia automáticamente con el SO
-- 🔒 **Solo local** - Por defecto solo acepta conexiones desde la propia computadora
-- 🔌 **Detección de las luces** - Las encuentra por su respuesta, aunque cambie el número de puerto
+- 🎵 **9 efectos de música** que siguen el compás: detectan el tempo y marcan cada pulso.
+- 🖥️ **Modo Ambient**: las luces toman el color de los bordes de la pantalla completa o de un área elegida con el ratón. Una superposición en pantalla permite comprobar de dónde sale cada color.
+- 🎨 **Color fijo**, con brillo y color que cambian al momento, sin reiniciar el efecto.
+- 🔌 **Detección automática de las luces**, aunque cambie el número de puerto. Si se desconectan, la web lo indica y, al volver a conectarlas, retoma el efecto que estaba activo.
+- 🔄 **Estado en tiempo real** en la web (Socket.IO), sin recargar la página.
+- 🔒 **Solo local**: por defecto solo acepta conexiones desde la propia computadora.
 
-## 📋 Requisitos Previos
+## 📋 Requisitos
 
-### Software necesario:
-- **Node.js** (v14 o superior) y npm
-- **Python 3** con los siguientes paquetes:
-  - `pyserial`
-  - `numpy`
-  - `mss`
-  - `pillow`
-
-### Hardware:
-- Luces Skydimo SK0127 conectadas por USB
-- Chip CH340 (VID=0x1a86, PID=0x7523)
+- **Linux con X11.** El modo Ambient captura la pantalla con `mss`, que no funciona en Wayland.
+- **Node.js y npm.**
+- **Python 3** con `venv`. Las dependencias de Python se instalan solas en un entorno propio (ver Instalación).
+- **PulseAudio o PipeWire**, con `parec` y `pactl`, para los efectos de música.
+- **Pertenecer al grupo `dialout`**, para usar el puerto serie:
+  ```bash
+  sudo usermod -a -G dialout $USER   # después, cerrar sesión y volver a entrar
+  ```
+- **Opcional:**
+  - `slop` (recomendado), `scrot` o `xdotool` para elegir un área personalizada.
+  - GTK 3 para el Python del sistema (`python3-gi`, `gir1.2-gtk-3.0`) para la superposición de Ambient. Viene instalado en escritorios como Cinnamon o GNOME.
 
 ## 🚀 Instalación
 
-### 1. Instalar Node.js (si no lo tienes):
+Desde `skydimo-web/`:
+
 ```bash
-sudo apt update
-sudo apt install nodejs npm
+./install.sh         # instala las dependencias de Node y crea el entorno .venv con requirements.txt
+./install-tools.sh   # opcional: herramientas para elegir un área personalizada
 ```
 
-### 2. Dependencias de Python
-
-No hay que instalarlas a mano: el instalador (paso 4) crea el entorno `.venv` en la raíz del proyecto con las versiones de `requirements.txt`. El servidor lo usa directamente, sin activarlo.
-
-### 3. Instalar herramientas para selección de área (opcional):
-```bash
-cd skydimo-web
-./install-tools.sh
-```
-
-Esto instalará `slop`, `scrot` o `xdotool` para poder usar la función de área personalizada.
-
-### 4. Ejecutar el instalador principal:
-```bash
-./install.sh
-```
+El entorno de Python queda en `.venv/`, en la raíz del proyecto. El servidor lo usa directamente, sin activarlo.
 
 ## 🎮 Uso
 
-### Iniciar manualmente:
 ```bash
 cd skydimo-web
 npm start
 ```
 
-Luego abre en tu navegador: **http://localhost:3000**
+Abre **http://localhost:3000**. Con `PORT=8080 npm start` cambias el puerto.
 
-### Iniciar como servicio (auto-inicio):
-```bash
-sudo systemctl start skydimo-web
-```
+> **Arranque automático:** todavía no está disponible. El archivo `skydimo-web.service` no funciona: busca Node en `/usr/bin/node` y no da acceso a la pantalla, que el modo Ambient necesita.
 
-### Ver estado del servicio:
-```bash
-sudo systemctl status skydimo-web
-```
+### Desde otro dispositivo
 
-### Ver logs en tiempo real:
-```bash
-sudo journalctl -u skydimo-web -f
-```
-
-### Detener el servicio:
-```bash
-sudo systemctl stop skydimo-web
-```
-
-### Desactivar auto-inicio:
-```bash
-sudo systemctl disable skydimo-web
-```
-
-## 🌐 Acceso desde otros dispositivos
-
-Por defecto el servidor solo escucha en `127.0.0.1`. Para controlarlo desde el celular u otro equipo de tu red, inícialo así y abre `http://TU_IP:3000` (la IP sale de `hostname -I`):
+Por defecto el servidor solo escucha en `127.0.0.1`. Para usarlo desde el celular u otro equipo de tu red, inícialo así y abre `http://TU_IP:3000` (la IP sale de `hostname -I`):
 
 ```bash
 HOST=0.0.0.0 npm start
 ```
 
-No hay contraseña: cualquiera en esa red podrá controlar las luces. Con `PORT=8080 npm start` cambias el puerto.
+No hay contraseña: cualquiera en esa red podrá controlar las luces.
 
-## 🎨 Efectos Disponibles
+## 🎨 Modos
 
-### Efectos de Audio Reactivos:
-1. **VU Meter** - Medidor de nivel clásico (verde → amarillo → rojo)
-2. **Visualizer** - Espectro de frecuencias con colores arcoíris
-3. **Party** - Colores aleatorios que cambian con los beats
-4. **Star** - Estrella que pulsa desde el centro
-5. **Sync** - Bajos/Medios/Agudos separados (RGB)
-6. **Sine** - Onda sinusoidal que se mueve
-7. **Bubbles** - Burbujas que aparecen con el ritmo
-8. **Circles** - Círculos concéntricos que se expanden
-9. **Pulse** - Color fijo que pulsa con los bajos
+### Efectos de música
 
-### Modos Ambient (Sincronización con Pantalla):
-- **Iniciar Ambient** - Captura el monitor seleccionado en la configuración
-- **Área Personalizada** - Selecciona visualmente el área específica a capturar (ideal para videos sin barras negras)
+Analizan el audio que está sonando y detectan su tempo; tardan unos 5 segundos en engancharse al ritmo. Si no suena nada, se atenúan sin apagarse de golpe.
 
-> **Nota:** Usa el selector de "Monitor" en la sección de Configuración para elegir qué pantalla capturar.
+1. **VU Meter**: el volumen sube por ambos lados hacia el centro de arriba, de verde a rojo, con un punto que marca el máximo. Se adapta al rango de volumen de los últimos segundos.
+2. **Visualizer**: espectro simétrico, con los graves abajo y los agudos arriba.
+3. **Party**: franjas que alternan de color en cada pulso, con colores nuevos en cada compás.
+4. **Star**: destello que se abre desde el centro de arriba con los graves.
+5. **Sync**: un cometa del color de la nota dominante que salta en cada pulso y cruza la tira en cada compás.
+6. **Sine**: una onda que avanza un paso en cada pulso y se queda quieta entre uno y otro.
+7. **Bubbles**: una burbuja por pulso, alternando de lado, que nace con un destello y se apaga antes del siguiente pulso.
+8. **Circles**: cada pulso lanza un anillo del centro hacia los extremos.
+9. **Pulse**: el color elegido late con el pulso.
 
-### Otros Modos:
-- **Color Estático** - Establece un color fijo con selector RGB
+En canciones muy lentas (unos 75 BPM) pueden marcar el doble de pulsos.
+
+### Ambient
+
+- **Iniciar Ambient**: captura el monitor elegido en Configuración.
+- **Área Personalizada**: eliges con el ratón la zona que se captura; por ejemplo, un video sin sus barras negras.
+- **Mostrar superposición**: dibuja en pantalla la zona de la que sale cada LED y, a su lado, el color calculado. No altera lo que se captura y deja pasar los clics. Se recuerda al volver a Ambient mientras el servidor siga abierto.
+
+### Color fijo
+
+Elige un color con el selector o con los colores predefinidos. Las luces lo mantienen hasta que se apaguen o se elija otro modo.
+
+## 🎛️ Brillo y color
+
+- **El brillo** se aplica al momento a cualquier efecto. El mínimo es 10 %.
+- **El color** cambia al momento en Color fijo y en Pulse. Con cualquier otro efecto activo, elegir un color pasa a Color fijo.
 
 ## ⚙️ Configuración
 
-La interfaz incluye una sección de configuración con tres selectores:
+### En la web
 
-### Puerto USB
-Selecciona el puerto serial donde están conectadas las luces Skydimo. El sistema detecta automáticamente todos los puertos USB disponibles y selecciona `/dev/ttyUSB0` por defecto si está disponible.
+- **Puerto USB**: se elige solo, al encontrar las luces. El selector permite cambiarlo a mano, pero solo entre los puertos que no están excluidos.
+- **Monitor**: el que captura Ambient (por defecto, el 1).
+- **Fuente de audio**: por defecto, la salida predeterminada del sistema. Así sigue a la salida aunque la cambies, por ejemplo de los altavoces a los audífonos.
 
-### Monitor
-Selecciona qué monitor capturar para el modo Ambient. El sistema detecta automáticamente todos los monitores conectados y muestra su resolución.
+### Si hay otro dispositivo CH340 conectado
 
-### Fuente de Audio
-Selecciona la fuente de audio para los efectos reactivos. El sistema detecta automáticamente todas las fuentes de PulseAudio disponibles (monitores de tarjetas de sonido).
+Las luces usan un chip CH340. Si hay otro dispositivo con el mismo chip (por ejemplo, los LED del mini PC AceMagic S1), no se distinguen por su nombre y los `/dev/ttyUSB*` pueden intercambiarse. Por eso las luces se reconocen por su respuesta a la consulta de modelo (`SK0127`) y por el puerto físico al que están conectadas.
 
-> **Auto-selección:** Al iniciar el servidor, automáticamente selecciona:
-> - Puerto USB: `/dev/ttyUSB0` si está disponible, o el primer puerto detectado
-> - Monitor: Monitor primario (ID 1)
-> - Audio: Primera fuente de monitor de audio disponible
+`skydimo-web/config.json` permite fijarlo:
 
-## 🎛️ Control Maestro
+```json
+{
+  "preferred_port": "/dev/serial/by-path/...",
+  "excluded_ports": ["/dev/serial/by-path/..."]
+}
+```
 
-### Brillo
-El control de brillo afecta al efecto activo en tiempo real. Si cambias el brillo mientras un efecto está corriendo, el efecto se reinicia con el nuevo nivel de brillo.
+- `preferred_port` es el primer puerto en el que se buscan las luces.
+- `excluded_ports` no se listan, no se consultan y nunca se abren. Pon aquí cualquier otro dispositivo CH340.
 
-### Color
-El selector de color y los presets afectan a:
-- Modo de color estático
-- Efecto "Pulse" (color base que pulsa con los bajos)
+Las rutas de `/dev/serial/by-path/` dependen del puerto USB físico. Para verlas:
 
-> **Nota:** El control de color NO afecta a los efectos de audio que usan múltiples colores (VU Meter, Visualizer, Party, etc.) ni al modo Ambient.
+```bash
+ls -l /dev/serial/by-path/
+```
 
 ## 🔧 API REST
 
-El servidor expone los siguientes endpoints:
+Todas las peticiones con cuerpo usan JSON. Las que encienden un efecto responden **503** si las luces no están conectadas.
 
-### GET `/api/status`
-Obtiene el estado actual de las luces.
+### Estado
 
-**Respuesta:**
+**GET `/api/status`**
+
 ```json
 {
-  "effect": "effect_1",
+  "effect": "audio_vu",
+  "area": null,
   "lightsOn": true,
-  "brightness": 1.0,
-  "color": { "r": 255, "g": 0, "b": 0 }
+  "overlay": false,
+  "brightness": 1,
+  "color": { "r": 255, "g": 0, "b": 0 },
+  "connected": true,
+  "model": "SK0127",
+  "port": "/dev/serial/by-path/pci-0000:00:14.0-usb-0:2.1:1.0-port0",
+  "monitor": 1,
+  "audioSource": "@DEFAULT_MONITOR@"
 }
 ```
 
-### POST `/api/lights/off`
-Apaga las luces.
+`effect` es `static`, `ambient`, uno de los efectos de música (`audio_vu`, `audio_visualizer`, `audio_party`, `audio_star`, `audio_sync`, `audio_sine`, `audio_bubbles`, `audio_circles`, `audio_pulse`) o `null` si están apagadas. `area` tiene el área personalizada de Ambient, si la hay.
 
-### POST `/api/lights/color`
-Establece un color estático.
+El mismo estado se envía por Socket.IO con el evento `status` cada vez que cambia. Los mensajes del controlador llegan con el evento `log`.
 
-**Body:**
-```json
-{
-  "r": 255,
-  "g": 0,
-  "b": 0
-}
-```
+### Luces
 
-### POST `/api/lights/brightness`
-Ajusta el brillo.
+| Método y ruta | Cuerpo | Qué hace |
+|---|---|---|
+| `POST /api/lights/color` | `{"r": 255, "g": 0, "b": 0}` | Color fijo (o cambia el color de Pulse) |
+| `POST /api/lights/brightness` | `{"value": 0.8}` | Brillo, de 0 a 1 |
+| `POST /api/lights/off` | — | Apaga las luces |
 
-**Body:**
-```json
-{
-  "value": 0.8
-}
-```
+### Efectos
 
-### POST `/api/effects/audio/:effectId`
-Inicia un efecto de audio (ID: 1-9).
+| Método y ruta | Cuerpo | Qué hace |
+|---|---|---|
+| `POST /api/effects/audio/:id` | — | Efecto de música, del 1 al 9 en el orden de la lista |
+| `POST /api/effects/ambient` | `{"monitor": 1}` o `{"area": {"left": 0, "top": 0, "width": 1920, "height": 1080}}`, ambos opcionales | Ambient de un monitor o de un área |
+| `POST /api/effects/ambient/custom` | — | Abre el selector de área en pantalla e inicia Ambient con ella |
+| `POST /api/effects/ambient/overlay` | `{"enabled": true}` | Muestra u oculta la superposición |
+| `POST /api/effects/stop` | — | Detiene el efecto y apaga las luces |
 
-**Ejemplo:**
 ```bash
 curl -X POST http://localhost:3000/api/effects/audio/1
 ```
 
-### POST `/api/effects/ambient/primary`
-Inicia el modo ambient con el monitor seleccionado en la configuración.
-
-**Body (opcional):**
-```json
-{
-  "monitor": 1
-}
-```
-
-### POST `/api/effects/ambient/custom`
-Inicia el modo ambient con selección visual de área. Abre una herramienta de selección interactiva.
-
-### POST `/api/effects/stop`
-Detiene el efecto actual y apaga las luces.
-
 ### Configuración
 
-#### GET `/api/ports`
-Obtiene la lista de puertos USB disponibles.
+| Método y ruta | Cuerpo | Qué hace |
+|---|---|---|
+| `GET /api/ports` | — | Puertos CH340 disponibles (sin los excluidos) |
+| `GET /api/monitors` | — | Monitores; el 0 son todos juntos |
+| `GET /api/audio-sources` | — | Salidas de audio que se pueden capturar |
+| `POST /api/config/port` | `{"port": "/dev/ttyUSB1"}` | Elige un puerto de la lista |
+| `POST /api/config/monitor` | `{"monitor": 1}` | Monitor para Ambient |
+| `POST /api/config/audio-source` | `{"source": "@DEFAULT_MONITOR@"}` | Fuente de los efectos de música |
 
-**Respuesta:**
-```json
-[
-  {
-    "device": "/dev/ttyUSB0",
-    "description": "USB Serial"
-  }
-]
-```
-
-#### GET `/api/monitors`
-Obtiene la lista de monitores disponibles.
-
-**Respuesta:**
-```json
-[
-  {
-    "id": 1,
-    "name": "Monitor 1",
-    "width": 1920,
-    "height": 1080
-  }
-]
-```
-
-#### GET `/api/audio-sources`
-Obtiene la lista de fuentes de audio PulseAudio.
-
-**Respuesta:**
-```json
-[
-  {
-    "name": "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor",
-    "description": "Monitor of Built-in Audio Analog Stereo"
-  }
-]
-```
-
-#### POST `/api/config/port`
-Cambia el puerto USB seleccionado.
-
-**Body:**
-```json
-{
-  "port": "/dev/ttyUSB0"
-}
-```
-
-#### POST `/api/config/monitor`
-Cambia el monitor seleccionado.
-
-**Body:**
-```json
-{
-  "monitor": 1
-}
-```
-
-#### POST `/api/config/audio-source`
-Cambia la fuente de audio seleccionada.
-
-**Body:**
-```json
-{
-  "source": "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor"
-}
-```
-
-## 📁 Estructura del Proyecto
+## 📁 Estructura
 
 ```
-skydimo-web/
-├── src/
-│   └── server.js                # Servidor Node.js con Express + WebSocket
-├── public/
-│   ├── index.html               # Interfaz web responsive
-│   ├── style.css                # Estilos modernos (dark theme)
-│   └── app.js                   # Lógica del cliente + WebSocket
-├── skydimo_controller.py        # Script Python unificado con todos los efectos
-├── select_screen_area.py        # Herramienta de selección de área (ambient custom)
-├── package.json                 # Dependencias de Node.js
-├── skydimo-web.service          # Servicio systemd para auto-inicio
-├── install.sh                   # Script de instalación principal
-├── install-tools.sh             # Instalador de herramientas de selección (slop/scrot)
-├── CHANGELOG.md                 # Historial de cambios
-└── README.md                    # Este archivo
+skydimo/
+├── .venv/                       # Entorno de Python (lo crea install.sh)
+├── requirements.txt             # Dependencias de Python
+├── select_screen_area.py        # Selector de área para Ambient
+└── skydimo-web/
+    ├── src/server.js            # Servidor: web, API, Socket.IO y procesos de efectos
+    ├── public/                  # Interfaz web (index.html, style.css, app.js)
+    ├── skydimo_controller.py    # Controlador: conexión serie, color fijo y Ambient
+    ├── audio_analysis.py        # Análisis de audio: niveles y seguimiento del ritmo
+    ├── audio_effects.py         # Los 9 efectos de música
+    ├── ambient_overlay.py       # Superposición de Ambient (GTK)
+    ├── ports.py                 # Detección de las luces
+    ├── config.json              # Puerto preferido y puertos excluidos
+    ├── tests/                   # Pruebas (no necesitan las luces)
+    ├── install.sh               # Instalador
+    └── install-tools.sh         # Herramientas para el área personalizada
 ```
 
-### Arquitectura
+### Cómo funciona
 
-El proyecto usa una **arquitectura unificada**:
+```
+navegador ──REST + Socket.IO──> server.js ──lanza──> skydimo_controller.py ──USB serie──> luces
+```
 
-1. **server.js** - Backend Node.js que:
-   - Sirve la interfaz web estática
-   - Expone API REST para control de luces
-   - Maneja WebSocket para actualizaciones en tiempo real
-   - Ejecuta `skydimo_controller.py` con parámetros CLI
+- Cada efecto es un proceso de Python. Al cambiar de efecto, el servidor espera a que el anterior suelte el puerto. Si se piden varios seguidos, solo arranca el último.
+- El brillo, el color y la superposición se envían al efecto en marcha por su entrada estándar, sin reiniciarlo.
+- El servidor comprueba cada segundo si las luces siguen conectadas y las busca cuando aparece un dispositivo nuevo.
 
-2. **skydimo_controller.py** - Script Python único que:
-   - Contiene todos los efectos (audio + ambient + estático)
-   - NO usa interacción por consola
-   - Acepta parámetros CLI para configuración
-   - Gestiona comunicación serial con las luces
+## 🧪 Pruebas
 
-3. **Interfaz Web** - Frontend moderno que:
-   - Muestra controles para todos los efectos
-   - Permite configurar puerto USB, monitor y audio
-   - Actualiza estado en tiempo real via WebSocket
-   - Control maestro de brillo y color
+Desde `skydimo-web/`:
 
-## 🐛 Solución de Problemas
-
-### Los selectores muestran "Cargando..." indefinidamente:
-El servidor no puede ejecutar el controlador de Python. Vuelve a preparar el entorno:
 ```bash
-./install.sh
+../.venv/bin/python -m unittest discover -s tests
 ```
 
-### Las luces no se encienden:
-1. Verifica que las luces estén conectadas:
-```bash
-ls /dev/ttyUSB*
-```
+Prueban la detección de puertos, el controlador contra unas luces simuladas, el seguimiento del ritmo con música sintética y la correspondencia entre las zonas de Ambient y los LEDs.
 
-2. Verifica permisos del puerto USB:
-```bash
-sudo usermod -a -G dialout $USER
-# Cierra sesión y vuelve a entrar
-```
+## 🐛 Solución de problemas
 
-3. Asegúrate de que pyserial esté instalado:
-```bash
-../.venv/bin/python -c "import serial; print('pyserial OK')"
-```
+### La web dice «Luces desconectadas»
+1. Comprueba que estén conectadas y que se detecten:
+   ```bash
+   cd skydimo-web && ../.venv/bin/python skydimo_controller.py --find-port
+   ```
+2. Si no se detectan, revisa que pertenezcas al grupo `dialout` (ver Requisitos).
+3. Si se detectan pero no se encienden, puede que otro programa tenga abierto el puerto (por ejemplo, OpenRGB u otro servidor de Skydimo).
 
-### El servicio no inicia:
-```bash
-sudo journalctl -u skydimo-web -n 50 --no-pager
-```
+### «Falta el entorno de Python» al iniciar
+Ejecuta `./install.sh` desde `skydimo-web/`.
 
-### No puedo acceder desde otro dispositivo:
-1. Inicia el servidor con `HOST=0.0.0.0 npm start`
-2. Verifica que el firewall permita el puerto 3000: `sudo ufw allow 3000`
-3. Asegúrate de estar en la misma red WiFi
+### «El puerto 3000 ya está en uso»
+Ya hay otro servidor abierto. Ciérralo o usa otro puerto: `PORT=3001 npm start`.
 
-### Los efectos de audio no funcionan:
-1. Verifica que PulseAudio esté corriendo:
-```bash
-pactl list sources short
-```
+### Los efectos de música no reaccionan
+1. Comprueba que se pueda capturar el audio:
+   ```bash
+   pactl list sources short
+   ```
+2. En Configuración, elige la salida por la que suena la música si no es la predeterminada.
 
-2. Asegúrate de tener audio reproduciéndose
+### El área personalizada no funciona
+Instala `slop` con `./install-tools.sh`.
+
+### La superposición no aparece
+Necesita GTK 3 para el Python del sistema (`python3-gi` y `gir1.2-gtk-3.0`). El registro de la web muestra el error.
+
+### No puedo acceder desde otro dispositivo
+1. Inicia el servidor con `HOST=0.0.0.0 npm start`.
+2. Permite el puerto en el firewall: `sudo ufw allow 3000`.
+3. Comprueba que ambos estén en la misma red.
 
 ## 📝 Licencia
 
 MIT
-
-## 👨‍💻 Autor
-
-Creado para controlar luces Skydimo SK0127 en Linux.

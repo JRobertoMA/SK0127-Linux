@@ -1,94 +1,44 @@
 # Changelog - Skydimo Web Control
 
-## Mejoras del Modo Ambient
+## 2026-12-21
 
-### ✨ Nuevas funcionalidades
+### Añadido
+- **Efectos de música al compás.** Un análisis nuevo (`audio_analysis.py`) estima el tempo y lleva un reloj de pulsos; los niveles suben rápido, bajan despacio y se ajustan solos al volumen. Los efectos pasan a `audio_effects.py`.
+- **Superposición de Ambient** (`ambient_overlay.py`): muestra en pantalla la zona de la que sale cada LED y su color calculado. Se activa con un botón en la web o con `POST /api/effects/ambient/overlay`.
+- **Detección de las luces por su respuesta** a la consulta de modelo (`SK0127`) y por su puerto físico (`/dev/serial/by-path`), aunque cambie el número de `/dev/ttyUSB*`.
+- **`config.json`**, con `preferred_port` y `excluded_ports`. Los puertos excluidos nunca se abren.
+- **Aviso de conexión** en la web («Luces conectadas», «Luces desconectadas» o «Sin conexión con el servidor») que se actualiza solo, sin recargar la página.
+- **Retomar el efecto** al volver a conectar las luces.
+- **La web resalta el efecto activo**, incluidos los botones de Ambient.
+- **Pruebas** en `tests/`: puertos, controlador con luces simuladas, ritmo y efectos, y zonas de Ambient.
+- **Entorno de Python propio** en `.venv/` (`requirements.txt`). `install.sh` lo crea y el servidor lo usa sin activarlo.
 
-**3 Modos de captura de pantalla:**
+### Cambiado
+- **El brillo y el color** se aplican al efecto en marcha sin reiniciarlo, así que ya no parpadea ni pierde el área personalizada.
+- **Al cambiar de efecto** el servidor espera a que el anterior suelte el puerto, sin un parpadeo negro entre uno y otro. Si se piden varios seguidos, solo arranca el último.
+- **Los efectos de música, rediseñados**, porque antes se veían acelerados y sin ritmo:
+  - Sync es un cometa que salta en cada pulso.
+  - Sine avanza un paso por pulso.
+  - Bubbles saca una burbuja por pulso.
+  - VU Meter usa el rango de volumen reciente, para que los laterales no queden siempre llenos.
+- **La fuente de audio por defecto** es la salida predeterminada del sistema (`@DEFAULT_MONITOR@`), y la lista muestra nombres legibles.
+- **El servidor escucha solo en `127.0.0.1`.** Con `HOST=0.0.0.0` acepta conexiones de la red; `PORT` cambia el puerto.
+- **Dependencias de Node actualizadas**: `npm audit` pasa de 13 avisos a 0.
 
-1. **Monitor Primario** 🖥️
-   - Captura el monitor principal completo
-   - Ideal para setup de un solo monitor
-   - Opción por defecto más rápida
+### Corregido
+- **El color fijo** se apagaba a los pocos segundos: ahora se reenvía cada 1,5 s.
+- **Apagar** ahora apaga las luces de verdad, también al cerrar el servidor.
+- **El modo Ambient** tenía invertidos los dos laterales.
+- **Desconectar las luces** ya no deja la web marcándolas como conectadas.
 
-2. **Todos los Monitores** 🖥️🖥️
-   - Captura todos los monitores combinados
-   - Perfecto para setups multi-monitor
-   - Sincroniza luces con todo el escritorio
+### Eliminado
+- **Los scripts de consola antiguos** (`ambient_monitor_linux.py`, `ambient_monitor_headless.py`, `audio_reactive_full.py`) y `server-old.js`. Se guardaron fuera del proyecto, en `../skydimo_historico/`.
 
-3. **Área Personalizada** ✂️
-   - **Selección visual interactiva** usando el mouse
-   - Ideal para películas (sin capturar barras negras)
-   - Perfecto para ventanas específicas
-   - Muestra las coordenadas del área seleccionada
+### Pendiente
+- **Arranque automático.** `skydimo-web.service` no funciona: busca Node en `/usr/bin/node` y no da acceso a la pantalla.
 
-### 🔧 Archivos nuevos creados:
+## Versión anterior: modos de Ambient
 
-- `ambient_monitor_headless.py` - Script ambient sin interfaz, controlado por parámetros
-- `select_screen_area.py` - Herramienta de selección visual de área
-- `install-tools.sh` - Instalador de herramientas de selección (slop/scrot/xdotool)
-
-### 🎨 Cambios en la interfaz web:
-
-- **Botones separados** para cada modo ambient
-- **Indicador visual** del área personalizada seleccionada
-- **Feedback en tiempo real** durante la selección de área
-- **Resaltado del botón activo** para saber qué modo está corriendo
-
-### 🚀 Mejoras en la API:
-
-**Nuevos endpoints:**
-- `POST /api/effects/ambient/primary` - Modo monitor primario
-- `POST /api/effects/ambient/all` - Modo todos los monitores
-- `POST /api/effects/ambient/custom` - Modo área personalizada (con selector)
-
-**Eliminado:**
-- `POST /api/effects/ambient` (reemplazado por los 3 endpoints específicos)
-
-### 📝 Herramientas de selección soportadas:
-
-1. **slop** (Recomendado)
-   - Selector visual más preciso
-   - Muestra el área mientras arrastras
-   - `sudo apt install slop`
-
-2. **scrot** (Alternativa)
-   - Capturador de pantalla con selección
-   - `sudo apt install scrot`
-
-3. **xdotool** (Fallback)
-   - Método manual con clics del mouse
-   - `sudo apt install xdotool`
-
-### 💡 Uso desde la interfaz web:
-
-1. **Monitor Primario**: Click en botón → Inicia inmediatamente
-2. **Todos los Monitores**: Click en botón → Inicia inmediatamente
-3. **Área Personalizada**:
-   - Click en botón
-   - Aparece selector en pantalla
-   - Arrastra para seleccionar área
-   - Se guarda y muestra la configuración
-   - Inicia sincronización con esa área
-
-### 🔄 Compatibilidad:
-
-- El script original `ambient_monitor_linux.py` sigue funcionando independientemente
-- La nueva versión headless es solo para uso desde la web
-- Ambas versiones comparten la misma lógica de captura
-
----
-
-## Instalación de las nuevas herramientas:
-
-```bash
-cd skydimo-web
-./install-tools.sh  # Instala slop/scrot/xdotool
-```
-
-Luego reinicia el servidor web:
-```bash
-npm start
-```
-
-¡Y listo! Ya puedes usar los 3 modos de ambient desde la interfaz web 🎉
+- **Área personalizada**: se elige con el ratón mediante `slop`, `scrot` o `xdotool` (`select_screen_area.py`, `install-tools.sh`).
+- **Botones separados** en la web para cada modo de Ambient.
+- **Endpoints** `/api/effects/ambient/primary` y `/all`. Después se unieron en `POST /api/effects/ambient`, que acepta `monitor` (el 0 son todos juntos) o `area`.
