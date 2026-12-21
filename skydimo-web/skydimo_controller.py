@@ -40,8 +40,10 @@ EXIT_PORT_LOST = 3
 DEPTH = 150
 SATURATION = 1.5
 SMOOTHING = 0.4
-REVERSE_LEFT = True
-REVERSE_RIGHT = False
+# La tira sube por la derecha, cruza por arriba y baja por la izquierda (así se ve
+# en el VU Meter). Las capturas van de arriba abajo: la derecha se invierte
+REVERSE_LEFT = False
+REVERSE_RIGHT = True
 
 class PortLostError(Exception):
     """El puerto dejó de responder (por ejemplo, luces desconectadas)"""

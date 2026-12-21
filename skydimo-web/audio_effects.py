@@ -13,8 +13,7 @@ SIDE, TOP = 17, 31
 TOTAL_LEDS = 2 * SIDE + TOP
 
 # Orden de los LEDs laterales. True: la tira sube por la derecha, cruza por arriba
-# y baja por la izquierda (así la describe OpenRGB para el SK0127).
-# False: los laterales van al revés, como supone el modo ambient.
+# y baja por la izquierda. Comprobado con las luces (el VU Meter sube desde abajo).
 CONTINUOUS_STRIP = True
 
 # PATH[i]: LED que ocupa la posición i yendo de abajo a la derecha a abajo a la izquierda
@@ -61,14 +60,23 @@ class Effect:
 
 
 class VUMeter(Effect):
-    """Sube por ambos lados hasta el centro, con un punto que marca el máximo"""
+    """Sube por ambos lados hasta el centro, con un punto que marca el máximo.
+    La altura usa el rango de volumen de los últimos segundos: la música actual
+    apenas varía, y comparada con el máximo dejaría la barra siempre a media altura"""
     name = 'VU Meter'
     level = 0.0
     top = 0.0
 
+    def __init__(self, get_color):
+        super().__init__(get_color)
+        self.history = np.zeros(int(3 / DT))
+
     def render(self, audio):
-        target = audio.loudness ** 0.7
-        self.level += (target - self.level) * smoothing(0.04 if target > self.level else 0.3)
+        self.history = np.append(self.history[1:], audio.loudness)
+        low, high = np.percentile(self.history, [10, 90])
+        span = max(high - low, 0.05)
+        target = 0.0 if audio.silent else float(np.clip((audio.loudness - low) / span, 0, 1)) * 0.9 + 0.1
+        self.level += (target - self.level) * smoothing(0.04 if target > self.level else 0.25)
         self.top = max(self.level, self.top - 0.35 * DT)
 
         edge = 1 / (TOTAL_LEDS // 2)
@@ -132,25 +140,33 @@ class Star(Effect):
 
 
 class Sync(Effect):
-    """Cada pulso lanza una ola del color de la nota dominante, que va del centro
-    a los lados y llega justo cuando sale la siguiente"""
+    """Un cometa del color de la nota dominante: salta un tramo en cada pulso,
+    deja estela y cruza la tira de punta a punta en cada compás de cuatro"""
     name = 'Sync'
+    steps = 0
+    position = 0.0
 
     def __init__(self, get_color):
         super().__init__(get_color)
-        self.trail = np.zeros((int(1.5 / DT), 3))
+        self.colors = np.zeros((TOTAL_LEDS, 3))
 
     def render(self, audio):
         weights = audio.spectrum ** 4
         if weights.sum() > 1e-6:
             dominant = float(weights @ np.linspace(0, 1, len(weights)) / weights.sum())
             self.hue += (dominant * 0.85 - self.hue) * smoothing(0.6)
-        value = 0.0 if audio.silent else min(1.0, 0.1 * audio.level + 0.9 * audio.pulse)
-        self.trail = np.roll(self.trail, 1, axis=0)
-        self.trail[0] = hsv(self.hue, 1.0, value)
-        age = DISTANCE * min(audio.period / DT, len(self.trail) - 1)
-        steps = np.arange(len(self.trail))
-        return np.stack([np.interp(age, steps, self.trail[:, c]) for c in range(3)], axis=1)
+        if audio.beat:
+            self.steps += 1
+        # Va y vuelve: 0 → 1 en cuatro pulsos y 1 → 0 en los cuatro siguientes
+        target = 1 - abs(self.steps / 4 % 2 - 1)
+        self.position += (target - self.position) * smoothing(0.09)
+
+        self.colors *= math.exp(-DT / 0.3)  # la estela se apaga
+        if not audio.silent:
+            head = np.exp(-((np.arange(TOTAL_LEDS) - self.position * (TOTAL_LEDS - 1)) / 2.5) ** 2)
+            value = 0.55 + 0.45 * audio.pulse
+            self.colors = np.maximum(self.colors, hsv(self.hue, 1 - 0.4 * head * audio.pulse, head * value))
+        return self.colors
 
 
 class Sine(Effect):

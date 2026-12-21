@@ -50,7 +50,7 @@ public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)─�
 - **El estado se difunde** con el evento `status` de Socket.IO (siempre mediante `getStatus()`/`emitStatus()`); la salida de Python se reenvía a la interfaz con el evento `log`.
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
 
-- **Audio.** `audio_analysis.py` calcula niveles suavizados y un reloj de pulsos (`beat`, `pulse`, `period`) a partir del tempo; `audio_effects.py` dibuja. Los efectos deben moverse con el tiempo (`DT`) o el pulso, no con el volumen de un bloque: así era antes y se veían acelerados y sin ritmo. `CONTINUOUS_STRIP` define el orden de los LEDs laterales, que está por confirmar (ver Hardware).
+- **Audio.** `audio_analysis.py` calcula niveles suavizados y un reloj de pulsos (`beat`, `pulse`, `period`) a partir del tempo; `audio_effects.py` dibuja. Los efectos deben moverse con el tiempo (`DT`) o el pulso, no con el volumen de un bloque: así era antes y se veían acelerados y sin ritmo. `PATH` recorre los LEDs en orden físico; `HEIGHT` y `DISTANCE` dan su posición.
 
 Para añadir un efecto de audio: una clase `Effect` en `audio_effects.py` y su entrada en `EFFECTS`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón con `data-effect` y `data-mode` en `public/index.html`.
 
@@ -67,7 +67,7 @@ El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC Ace
 
 - Serial a 115200 baudios. Cada trama es `b'Ada\x00\x00' + bytes([65])` seguida de 65 tripletas RGB.
 - Las luces se apagan a los pocos segundos si no reciben tramas: un efecto sin animación debe reenviarlas (`KEEPALIVE_SECONDS`).
-- Orden de los LEDs en la trama: derecha (17, de arriba abajo), superior (31, de derecha a izquierda), izquierda (17, de abajo arriba). Es lo que supone el modo ambient; OpenRGB describe los laterales al revés (la tira sube por la derecha y baja por la izquierda), y así los usan los efectos de audio. Falta confirmarlo mirando las luces.
+- Orden de los LEDs en la trama: la tira sube por la derecha (17), cruza la parte superior de derecha a izquierda (31) y baja por la izquierda (17). Comprobado con las luces; OpenRGB lo describe igual.
 
 ### Histórico
 
