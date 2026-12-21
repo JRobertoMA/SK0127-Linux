@@ -3,7 +3,10 @@ const http = require('http');
 const socketIo = require('socket.io');
 const fs = require('fs');
 const path = require('path');
-const { spawn, execFileSync } = require('child_process');
+const { promisify } = require('util');
+const { spawn, execFile, execFileSync } = require('child_process');
+
+const execFileAsync = promisify(execFile);
 
 const app = express();
 const server = http.createServer(app);
@@ -24,7 +27,8 @@ let pendingKill = false; // Flag para prevenir inicios concurrentes
 let lightsOn = false;
 let currentBrightness = 1.0;
 let currentColor = { r: 255, g: 0, b: 0 };
-let selectedPort = null;
+let selectedPort = null; // null mientras las luces no estén conectadas
+let selectedModel = null;
 let selectedMonitor = 1;
 let selectedAudioSource = null;
 
@@ -51,29 +55,90 @@ function runPythonCommand(args) {
 }
 
 /**
- * Busca las luces y selecciona su puerto. Los puertos excluidos en config.json
- * no se consultan.
+ * Estado completo que reciben los clientes
  */
-function findSkydimoPort() {
-    const found = runPythonCommand(['--find-port']);
-    selectedPort = found ? found.device : null;
-    console.log(found
-        ? `Luces ${found.model} encontradas en ${found.tty} (${found.device})`
-        : 'No se encontraron las luces Skydimo');
-    return selectedPort;
+function getStatus() {
+    return {
+        effect: currentEffect,
+        lightsOn: lightsOn,
+        brightness: currentBrightness,
+        color: currentColor,
+        connected: selectedPort !== null,
+        model: selectedModel,
+        port: selectedPort,
+        monitor: selectedMonitor,
+        audioSource: selectedAudioSource
+    };
+}
+
+function emitStatus() {
+    io.emit('status', getStatus());
 }
 
 /**
- * Middleware: comprueba que el puerto sigue conectado antes de iniciar un
- * efecto y, si no, vuelve a buscar las luces
+ * Busca las luces y selecciona su puerto. Los puertos excluidos en config.json
+ * no se consultan. Las llamadas simultáneas comparten la misma búsqueda, porque
+ * dos procesos no pueden abrir el puerto a la vez.
  */
-function requirePort(req, res, next) {
-    if (selectedPort && fs.existsSync(selectedPort)) {
-        return next();
+let portSearch = null;
+function findSkydimoPort() {
+    if (!portSearch) {
+        portSearch = execFileAsync(PYTHON, [CONTROLLER_SCRIPT, '--find-port'], { timeout: 10000 })
+            .then(({ stdout }) => JSON.parse(stdout))
+            .catch((error) => {
+                console.error('Error buscando las luces:', error.message);
+                return null;
+            })
+            .then((found) => {
+                if (found) {
+                    selectedPort = found.device;
+                    selectedModel = found.model;
+                    console.log(`Luces ${found.model} encontradas en ${found.tty} (${found.device})`);
+                    emitStatus();
+                }
+                return selectedPort;
+            })
+            .finally(() => { portSearch = null; });
+    }
+    return portSearch;
+}
+
+/**
+ * Vigila el cable: avisa a los clientes si las luces se desconectan y las busca
+ * cuando aparece un dispositivo serie nuevo
+ */
+let knownDevices = [];
+let searchAttempts = 0;
+function watchPort() {
+    if (selectedPort && !fs.existsSync(selectedPort)) {
+        console.log('Luces desconectadas');
+        stopCurrentEffect();
+        currentEffect = null;
+        lightsOn = false;
+        selectedPort = null;
+        emitStatus();
     }
 
-    stopCurrentEffect(true);
-    if (findSkydimoPort()) {
+    const devices = fs.readdirSync('/dev').filter(name => /^tty(USB|ACM)/.test(name));
+    if (devices.some(name => !knownDevices.includes(name))) {
+        // Varios intentos: recién enchufado puede tardar en responder
+        searchAttempts = 5;
+    }
+    knownDevices = devices;
+
+    if (!selectedPort && !portSearch && searchAttempts > 0) {
+        searchAttempts--;
+        findSkydimoPort();
+    }
+}
+
+/**
+ * Middleware: comprueba que las luces siguen conectadas antes de iniciar un
+ * efecto y, si no, las vuelve a buscar
+ */
+async function requirePort(req, res, next) {
+    watchPort();
+    if (selectedPort || await findSkydimoPort()) {
         return next();
     }
 
@@ -123,7 +188,9 @@ function startEffect(mode, params = {}) {
  */
 function startEffectImmediate(mode, params = {}) {
     if (!selectedPort) {
-        throw new Error('No se ha seleccionado un puerto USB');
+        // Las luces se desconectaron mientras terminaba el efecto anterior
+        console.log('No se inicia el efecto: las luces no están conectadas');
+        return;
     }
 
     const args = [
@@ -181,15 +248,7 @@ function startEffectImmediate(mode, params = {}) {
             currentProcess = null;
             currentEffect = null;
             lightsOn = false;
-            io.emit('status', {
-                effect: null,
-                lightsOn: false,
-                brightness: currentBrightness,
-                color: currentColor,
-                port: selectedPort,
-                monitor: selectedMonitor,
-                audioSource: selectedAudioSource
-            });
+            emitStatus();
         } else {
             // Solo limpiar la referencia al proceso
             currentProcess = null;
@@ -199,15 +258,7 @@ function startEffectImmediate(mode, params = {}) {
     currentEffect = mode;
     lightsOn = true;
 
-    io.emit('status', {
-        effect: currentEffect,
-        lightsOn: true,
-        brightness: currentBrightness,
-        color: currentColor,
-        port: selectedPort,
-        monitor: selectedMonitor,
-        audioSource: selectedAudioSource
-    });
+    emitStatus();
 }
 
 /**
@@ -278,15 +329,7 @@ app.get('/api/audio-sources', (req, res) => {
 
 // Estado actual
 app.get('/api/status', (req, res) => {
-    res.json({
-        effect: currentEffect,
-        lightsOn: lightsOn,
-        brightness: currentBrightness,
-        color: currentColor,
-        port: selectedPort,
-        monitor: selectedMonitor,
-        audioSource: selectedAudioSource
-    });
+    res.json(getStatus());
 });
 
 // Configuración - Seleccionar puerto
@@ -306,6 +349,8 @@ app.post('/api/config/port', (req, res) => {
     }
 
     selectedPort = match.device;
+    selectedModel = null;
+    emitStatus();
     console.log(`Puerto seleccionado: ${selectedPort}`);
 
     res.json({ success: true, port: selectedPort });
@@ -367,15 +412,7 @@ app.post('/api/lights/off', (req, res) => {
     currentProcess = null;
 
     // Emitir estado actualizado
-    io.emit('status', {
-        effect: null,
-        lightsOn: false,
-        brightness: currentBrightness,
-        color: currentColor,
-        port: selectedPort,
-        monitor: selectedMonitor,
-        audioSource: selectedAudioSource
-    });
+    emitStatus();
 
     res.json({ success: true });
 });
@@ -533,15 +570,7 @@ app.post('/api/effects/stop', (req, res) => {
     stopCurrentEffect(true);
 
     // Emitir estado actualizado
-    io.emit('status', {
-        effect: null,
-        lightsOn: false,
-        brightness: currentBrightness,
-        color: currentColor,
-        port: selectedPort,
-        monitor: selectedMonitor,
-        audioSource: selectedAudioSource
-    });
+    emitStatus();
 
     res.json({ success: true });
 });
@@ -552,15 +581,7 @@ io.on('connection', (socket) => {
     console.log('Cliente conectado');
 
     // Enviar estado actual
-    socket.emit('status', {
-        effect: currentEffect,
-        lightsOn: lightsOn,
-        brightness: currentBrightness,
-        color: currentColor,
-        port: selectedPort,
-        monitor: selectedMonitor,
-        audioSource: selectedAudioSource
-    });
+    socket.emit('status', getStatus());
 
     socket.on('disconnect', () => {
         console.log('Cliente desconectado');
@@ -589,8 +610,9 @@ server.listen(PORT, HOST, () => {
     console.log(`API REST: http://localhost:${PORT}/api`);
     console.log('='.repeat(70));
 
-    // Buscar las luces por su respuesta, no por el número de puerto
-    findSkydimoPort();
+    // Buscar las luces por su respuesta y vigilar si se desconectan
+    watchPort();
+    setInterval(watchPort, 1000);
 
     // Auto-seleccionar primera fuente de audio activa
     const sources = runPythonCommand(['--list-audio']);

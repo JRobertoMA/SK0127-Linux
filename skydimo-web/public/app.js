@@ -30,6 +30,7 @@ let currentState = {
     effect: null,
     brightness: 1.0,
     color: { r: 255, g: 0, b: 0 },
+    connected: null, // null hasta recibir el primer estado del servidor
     port: null,
     monitor: 1,
     audioSource: null
@@ -38,20 +39,28 @@ let currentState = {
 // ==================== WEBSOCKET EVENTS ====================
 
 socket.on('connect', () => {
-    statusDot.classList.add('connected');
-    statusText.textContent = 'Conectado';
     addLog('Conectado al servidor', 'success');
 });
 
 socket.on('disconnect', () => {
-    statusDot.classList.remove('connected');
-    statusText.textContent = 'Desconectado';
     addLog('Desconectado del servidor', 'error');
+    updateConnection();
 });
 
 socket.on('status', (status) => {
+    const previous = currentState;
     currentState = { ...currentState, ...status };
     updateUI();
+
+    if (status.connected !== previous.connected) {
+        if (status.connected) {
+            addLog(`✓ Luces ${status.model || ''} conectadas`, 'success');
+        } else {
+            addLog('Luces desconectadas. Conéctalas al hub y se detectarán solas', 'error');
+        }
+        // En la primera carga ya lo hace init()
+        if (previous.connected !== null) loadPorts();
+    }
 });
 
 socket.on('log', (message) => {
@@ -147,7 +156,22 @@ async function stopEffect() {
 
 // ==================== UI FUNCTIONS ====================
 
+// Distingue si falta el servidor o si faltan las luces
+function updateConnection() {
+    const lights = socket.connected && currentState.connected;
+    statusDot.classList.toggle('connected', Boolean(lights));
+    statusDot.classList.toggle('no-lights', socket.connected && !lights);
+
+    if (!socket.connected) {
+        statusText.textContent = 'Sin conexión con el servidor';
+    } else {
+        statusText.textContent = lights ? 'Luces conectadas' : 'Luces desconectadas';
+    }
+}
+
 function updateUI() {
+    updateConnection();
+
     // Actualizar texto del botón de encendido
     if (currentState.lightsOn) {
         powerText.textContent = 'Encendido';

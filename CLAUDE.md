@@ -45,7 +45,7 @@ public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)─�
 
 - **Un proceso Python por efecto.** `server.js` guarda el estado en variables globales en memoria (puerto, monitor, fuente de audio, brillo, color, efecto). No hay canal de comunicación con un efecto en marcha: cambiar el brillo o el color mata el proceso y lanza otro con nuevos parámetros CLI.
 - **stdout frente a stderr en Python.** Los comandos `--list-*` y `select_screen_area.py` imprimen JSON en stdout, que Node parsea. Cualquier mensaje para humanos debe ir a stderr, o se rompe el parseo.
-- **El estado se difunde** con el evento `status` de Socket.IO; la salida de Python se reenvía a la interfaz con el evento `log`.
+- **El estado se difunde** con el evento `status` de Socket.IO (siempre mediante `getStatus()`/`emitStatus()`); la salida de Python se reenvía a la interfaz con el evento `log`.
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
 
 Para añadir un efecto de audio hay que tocar: el método en `SkydimoCont`, `choices` de `--mode` y `effect_map` en `main()` de `skydimo_controller.py`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón `data-effect` en `public/index.html`.
@@ -56,12 +56,13 @@ El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC Ace
 
 - `skydimo-web/ports.py` concentra la detección: usa rutas `/dev/serial/by-path` (conexión física) y confirma las luces con la consulta `Moni-A`, a la que responden `SK0127,...`.
 - `skydimo-web/config.json` define `preferred_port` y `excluded_ports`. Los excluidos no se listan ni se consultan, y `connect()` los rechaza.
-- `server.js` busca las luces al arrancar (`--find-port`) y, con el middleware `requirePort`, otra vez si el puerto desaparece. Un endpoint nuevo que inicie un efecto debe usarlo.
+- `watchPort()` en `server.js` comprueba cada segundo si el puerto sigue ahí y busca las luces cuando aparece un dispositivo serie nuevo. `selectedPort` es `null` mientras no estén conectadas, y `status.connected` lo refleja en la web. Un endpoint nuevo que inicie un efecto debe usar el middleware `requirePort`.
 - El puerto se abre en exclusiva. Si se pierde la conexión, `send_colors()` lanza `PortLostError` y el proceso termina con código 1, con lo que el servidor resetea el estado.
 
 ### Hardware y protocolo
 
 - Serial a 115200 baudios. Cada trama es `b'Ada\x00\x00' + bytes([65])` seguida de 65 tripletas RGB.
+- Las luces se apagan a los pocos segundos si no reciben tramas: un efecto sin animación debe reenviarlas (`KEEPALIVE_SECONDS`).
 - Orden de los LEDs en la trama: derecha (17, de arriba abajo), superior (31, de derecha a izquierda), izquierda (17, de abajo arriba).
 
 ### Histórico

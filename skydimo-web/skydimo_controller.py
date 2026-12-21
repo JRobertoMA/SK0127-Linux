@@ -26,6 +26,9 @@ LEDS_IZQ = 17
 LEDS_TOP = 31
 LEDS_DER = 17
 
+# Las luces se apagan si dejan de recibir tramas; OpenRGB usa este mismo periodo
+KEEPALIVE_SECONDS = 1.5
+
 # --- CONFIGURACIÓN DE AUDIO ---
 CHUNK = 1024
 RATE = 44100
@@ -132,15 +135,11 @@ class SkydimoCont:
         print("⏳ Manteniendo color activo (presiona Ctrl+C para detener)...", file=sys.stderr)
         sys.stderr.flush()
 
-        # Mantener el color activo hasta que se detenga
+        # Reenviar el color hasta que se detenga
         try:
-            counter = 0
             while True:
-                time.sleep(5)
-                counter += 1
-                if counter % 12 == 0:  # Cada minuto
-                    print(f"⏱️ Color estático activo por {counter // 12} minuto(s)", file=sys.stderr)
-                    sys.stderr.flush()
+                time.sleep(KEEPALIVE_SECONDS)
+                self.send_colors(colors)
         except (KeyboardInterrupt, SystemExit) as e:
             print(f"✓ Modo estático detenido: {type(e).__name__}", file=sys.stderr)
             sys.stderr.flush()
