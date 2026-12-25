@@ -212,6 +212,9 @@ Environment=HOST=127.0.0.1
 Environment=PORT=$PUERTO
 Restart=on-failure
 RestartSec=5
+# Al detener, la señal va solo al servidor: él apaga las luces y cierra los efectos
+KillMode=mixed
+TimeoutStopSec=15
 EOF
 
 cat > "$AUTOARRANQUE" <<EOF

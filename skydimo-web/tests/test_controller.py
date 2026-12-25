@@ -98,6 +98,14 @@ class ControllerTest(unittest.TestCase):
                 self.assertEqual(self.last_color(), BLACK)
                 self.assertEqual(self.proc.wait(3), 0)
 
+    def test_varias_senales_no_cortan_el_apagado(self):
+        """systemd y el servidor pueden enviar SIGTERM a la vez"""
+        self.static()
+        for _ in range(5):
+            self.proc.send_signal(signal.SIGTERM)
+        self.assertEqual(self.last_color(), BLACK)
+        self.assertEqual(self.proc.wait(3), 0)
+
     def test_relevo_deja_las_luces_como_estan(self):
         self.static()
         self.proc.send_signal(signal.SIGUSR1)

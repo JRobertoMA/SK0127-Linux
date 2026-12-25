@@ -1,5 +1,10 @@
 # Changelog - SK0127-Linux
 
+## 1.1.1 (2026-12-25)
+
+### Corregido
+- **Apagado al cerrar la sesión o detener el servicio.** systemd enviaba la señal de cierre al servidor y también al efecto, y la segunda interrumpía el envío del apagado: el efecto terminaba con un error y las luces podían quedar encendidas. Ahora el servicio solo avisa al servidor (`KillMode=mixed`), y el efecto bloquea las señales mientras apaga las luces. Para aplicarlo a una instalación anterior, vuelve a ejecutar `./install.sh`.
+
 ## 1.1.0 (2026-12-25)
 
 ### Añadido

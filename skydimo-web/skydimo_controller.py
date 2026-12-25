@@ -571,6 +571,8 @@ def main():
         print(f"ERROR: {e}", file=sys.stderr)
     finally:
         controller.stopping = True
+        # Otra señal a mitad del apagado cortaría el envío (tcdrain no se reintenta)
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGUSR1})
         turned_off = controller.disconnect()
 
     # 0 garantiza que las luces quedaron apagadas (o que se pidió dejarlas)
