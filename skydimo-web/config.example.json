@@ -1,0 +1,6 @@
+{
+  "preferred_port": null,
+  "excluded_ports": [
+    "/dev/serial/by-path/RUTA-DEL-OTRO-ADAPTADOR"
+  ]
+}

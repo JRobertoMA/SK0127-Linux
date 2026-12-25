@@ -1,8 +1,13 @@
-# Changelog - Skydimo Web Control
+# Changelog - SK0127-Linux
 
-## 2026-12-21
+## 1.0.0 (2026-12-25)
+
+Primera versión publicada.
 
 ### Añadido
+- **Instalador** (`install.sh`): comprueba los requisitos y ofrece instalarlos con apt, ofrece añadir el usuario al grupo `dialout`, prepara Python y Node, deja la web arrancando sola al iniciar sesión (servicio de usuario de systemd) y añade «Luces Skydimo» al menú. `uninstall.sh` lo deshace.
+- **`config.example.json`**, como punto de partida para `config.json`, que ya no forma parte del repositorio porque depende de cada equipo.
+- **Licencia MIT** (`LICENSE`).
 - **Interfaz web nueva**, sobria como los ajustes del sistema y sin emojis: secciones en una barra lateral, una franja fija con el estado, lo que suena, el brillo y un interruptor de encendido, y tema claro u oscuro según el sistema. Sin luces o sin servidor, la franja cambia de color y los modos se desactivan. Muestra «En espera» cuando un efecto se retomará al reconectar las luces.
 - **`resume` en el estado** (`GET /api/status`): el modo que se retomará al reconectar las luces.
 - **Efectos de música al compás.** Un análisis nuevo (`audio_analysis.py`) estima el tempo y lleva un reloj de pulsos; los niveles suben rápido, bajan despacio y se ajustan solos al volumen. Los efectos pasan a `audio_effects.py`.
@@ -33,10 +38,8 @@
 - **Desconectar las luces** ya no deja la web marcándolas como conectadas.
 
 ### Eliminado
+- **`skydimo-web.service`, `install.sh` e `install-tools.sh` de `skydimo-web/`**: el servicio no funcionaba; los sustituye el instalador de la raíz.
 - **Los scripts de consola antiguos** (`ambient_monitor_linux.py`, `ambient_monitor_headless.py`, `audio_reactive_full.py`) y `server-old.js`. Se guardaron fuera del proyecto, en `../skydimo_historico/`.
-
-### Pendiente
-- **Arranque automático.** `skydimo-web.service` no funciona: busca Node en `/usr/bin/node` y no da acceso a la pantalla.
 
 ## Versión anterior: modos de Ambient
 

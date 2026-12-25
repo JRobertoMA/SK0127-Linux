@@ -16,3 +16,6 @@ npm-debug.log*
 .impeccable/*
 !.impeccable/design.json
 !.impeccable/surfaces/
+
+# Configuración de cada equipo (ver skydimo-web/config.example.json)
+skydimo-web/config.json

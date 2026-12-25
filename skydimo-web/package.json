@@ -1,7 +1,7 @@
 {
   "name": "skydimo-web",
   "version": "1.0.0",
-  "description": "Skydimo LED Control Web Interface",
+  "description": "Control web de las luces LED Skydimo SK0127 en Linux",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
@@ -15,6 +15,13 @@
   ],
   "author": "",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JRobertoMA/SK0127-Linux.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "express": "^4.18.2",
     "socket.io": "^4.6.1"

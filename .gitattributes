@@ -1,0 +1,7 @@
+# Solo para desarrollo: fuera del .tar.gz del release
+.impeccable/ export-ignore
+.vscode/ export-ignore
+CLAUDE.md export-ignore
+PRODUCT.md export-ignore
+DESIGN.md export-ignore
+.gitattributes export-ignore

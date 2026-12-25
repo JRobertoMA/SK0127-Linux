@@ -33,7 +33,7 @@ python3 skydimo_controller.py --mode ambient --monitor 1
 
 **Entorno de Python.** El proyecto usa su propio venv en `.venv/` (raíz). VS Code lo activa solo en cada terminal nueva (`.vscode/settings.json`); en otra terminal, `source .venv/bin/activate`. `server.js` usa siempre `.venv/bin/python`, así que `npm start` no necesita activarlo. Los comandos que ejecuta Claude no pasan por esa activación: usa la ruta absoluta de `.venv/bin/python` (con `../.venv/bin/python`, Python 3.14 emite avisos porque la ruta contiene `..`).
 
-`install.sh` (prepara `.venv` y `node_modules`) e `install-tools.sh` (`slop`/`scrot`/`xdotool`) son interactivos. `skydimo-web.service` no funciona: apunta a `/usr/bin/node`, que no existe (Node viene de nvm), y no define `DISPLAY`, que `mss` necesita para el modo ambient.
+**Instalación y release.** `install.sh` (raíz, interactivo) comprueba requisitos, ofrece `apt` y `dialout`, prepara `.venv` y `node_modules` (`npm ci --omit=dev`) y genera tres archivos del usuario: `~/.config/systemd/user/skydimo-web.service` (ruta absoluta de `node`, que viene de nvm), `~/.config/autostart/skydimo-web.desktop` y `~/.local/share/applications/skydimo-web.desktop`. Los dos `.desktop` llaman a `skydimo-web/arrancar.sh`, que pasa `DISPLAY`/`XAUTHORITY` a systemd (`mss` los necesita para Ambient) y arranca el servicio. `uninstall.sh` los borra. Para probarlo sin tocar la sesión: `XDG_CONFIG_HOME`/`XDG_DATA_HOME` a una carpeta temporal y `SKYDIMO_SIN_SYSTEMCTL=1`. El release es `git archive` de la etiqueta `vX.Y.Z`; `.gitattributes` deja fuera los archivos de desarrollo. `config.json` es de cada equipo y no está en git (ver `config.example.json`). Los commits van sin línea `Co-Authored-By`.
 
 El audio requiere `parec` y `pactl` (PulseAudio o compatible). El acceso al puerto serial requiere pertenecer al grupo `dialout`.
 
@@ -77,4 +77,4 @@ Los scripts de consola originales y el servidor antiguo (`server-old.js`) están
 
 ## Documentación
 
-`skydimo-web/README.md` (uso, API y solución de problemas) y `skydimo-web/CHANGELOG.md` describen el comportamiento actual: al cambiar un endpoint, un efecto o un requisito, actualízalos también.
+`README.md` (instalación, uso, API y solución de problemas) y `CHANGELOG.md`, en la raíz, describen el comportamiento actual: al cambiar un endpoint, un efecto o un requisito, actualízalos también.
