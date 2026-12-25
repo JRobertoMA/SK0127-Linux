@@ -35,6 +35,9 @@ KEEPALIVE_SECONDS = 1.5
 
 # Código de salida cuando se pierden las luces (server.js retoma el efecto)
 EXIT_PORT_LOST = 3
+# Al iniciar sesión el servidor de sonido puede tardar: se reintenta la captura
+AUDIO_RETRY_SECONDS = 1.0
+AUDIO_WAIT_SECONDS = 20
 
 # --- CONFIGURACIÓN DE AMBIENT ---
 DEPTH = 150
@@ -220,16 +223,39 @@ class SkydimoCont:
             bufsize=0
         )
 
+    def _stop_parec(self):
+        if self.parec_process:
+            self.parec_process.stdout.close()
+            try:
+                self.parec_process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                self.parec_process.kill()
+                self.parec_process.wait()
+            self.parec_process = None
+
     def _audio_frames(self, audio_source):
         """Entrega bloques de CHUNK muestras. Cuando no suena nada, el sistema deja
-        de enviar datos: se entrega silencio para que las luces sigan recibiendo tramas"""
-        self._start_parec(audio_source)
-        stream = self.parec_process.stdout.fileno()
+        de enviar datos: se entrega silencio para que las luces sigan recibiendo tramas.
+        Si la captura se corta (el servidor de sonido aún no arrancó o se reinició),
+        se reintenta cada segundo; tras AUDIO_WAIT_SECONDS sin audio, se abandona"""
         size = CHUNK * 2
         pending = b''
         timeout = 0.25
+        stream = None
+        retry_at = 0.0
+        give_up = time.monotonic() + AUDIO_WAIT_SECONDS
+        warned = False
 
         while True:
+            if stream is None:
+                if time.monotonic() < retry_at:
+                    time.sleep(DT)
+                    yield np.zeros(CHUNK, dtype=np.int16)
+                    continue
+                self._start_parec(audio_source)
+                stream = self.parec_process.stdout.fileno()
+                pending = b''
+
             ready, _, _ = select.select([stream], [], [], timeout)
             if not ready:
                 timeout = DT  # en silencio se mantiene el ritmo de tramas, para apagarse suave
@@ -239,7 +265,17 @@ class SkydimoCont:
             timeout = 0.25
             data = os.read(stream, size - len(pending))
             if not data:
-                raise AudioLostError(f"No se pudo capturar el audio de {audio_source}")
+                self._stop_parec()
+                stream = None
+                if time.monotonic() >= give_up:
+                    raise AudioLostError(f"No se pudo capturar el audio de {audio_source}")
+                if not warned:
+                    print("El audio aún no está disponible; se reintenta", file=sys.stderr)
+                    warned = True
+                retry_at = time.monotonic() + AUDIO_RETRY_SECONDS
+                continue
+            give_up = time.monotonic() + AUDIO_WAIT_SECONDS
+            warned = False
             pending += data
             if len(pending) == size:
                 yield np.frombuffer(pending, dtype=np.int16)

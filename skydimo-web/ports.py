@@ -7,6 +7,8 @@ El CH340 de las luces tiene el mismo VID/PID que el de los LED del mini PC
   2. la respuesta del controlador a la consulta "Moni-A" ("SK0127,...").
 
 Los puertos de "excluded_ports" (config.json) nunca se listan ni se abren.
+config.json se busca en ~/.config/sk0127-linux/, donde sobrevive a las
+actualizaciones, y junto a este archivo.
 """
 import glob
 import json
@@ -22,22 +24,29 @@ SKYDIMO_VID = 0x1a86
 SKYDIMO_PID = 0x7523
 MODEL_QUERY = b'Moni-A'
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.json')
+USER_CONFIG_PATH = os.path.join(
+    os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'),
+    'sk0127-linux', 'config.json')
+LOCAL_CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.json')
 BY_PATH_DIR = '/dev/serial/by-path'
 
 
-def load_config(path=CONFIG_PATH):
-    """Lee config.json. Si existe pero está mal escrito, falla: seguir sin
-    las exclusiones podría enviar datos al adaptador equivocado."""
-    try:
-        with open(path, encoding='utf-8') as f:
-            config = json.load(f)
-    except FileNotFoundError:
-        config = {}
-    return {
-        'preferred_port': config.get('preferred_port'),
-        'excluded_ports': config.get('excluded_ports', []),
-    }
+def load_config(path=None):
+    """Lee config.json: el indicado o, si no, el del usuario y el local.
+    Con los dos, se suman las exclusiones y manda el puerto preferido del
+    usuario. Si uno existe pero está mal escrito, falla: seguir sin las
+    exclusiones podría enviar datos al adaptador equivocado."""
+    paths = [path] if path else [USER_CONFIG_PATH, LOCAL_CONFIG_PATH]
+    preferred, excluded = None, []
+    for config_path in paths:
+        try:
+            with open(config_path, encoding='utf-8') as f:
+                config = json.load(f)
+        except FileNotFoundError:
+            continue
+        preferred = preferred or config.get('preferred_port')
+        excluded += [p for p in config.get('excluded_ports', []) if p not in excluded]
+    return {'preferred_port': preferred, 'excluded_ports': excluded}
 
 
 def is_excluded(device, config):

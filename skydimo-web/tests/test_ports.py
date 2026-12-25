@@ -1,4 +1,5 @@
 """Pruebas de la detección de puertos con dispositivos simulados (sin hardware)"""
+import json
 import os
 import sys
 import tempfile
@@ -99,6 +100,21 @@ class PortsTest(unittest.TestCase):
             f.write('{')
         with self.assertRaises(ValueError):
             ports.load_config(path)
+
+    def test_config_del_usuario_y_local_se_suman(self):
+        user = os.path.join(self.dev, 'usuario.json')
+        local = os.path.join(self.dev, 'local.json')
+        with open(user, 'w') as f:
+            json.dump({'preferred_port': '/a', 'excluded_ports': ['/x']}, f)
+        with open(local, 'w') as f:
+            json.dump({'preferred_port': '/b', 'excluded_ports': ['/y', '/x']}, f)
+        with mock.patch.object(ports, 'USER_CONFIG_PATH', user), \
+                mock.patch.object(ports, 'LOCAL_CONFIG_PATH', local):
+            self.assertEqual(ports.load_config(),
+                             {'preferred_port': '/a', 'excluded_ports': ['/x', '/y']})
+        with mock.patch.object(ports, 'USER_CONFIG_PATH', os.path.join(self.dev, 'no')), \
+                mock.patch.object(ports, 'LOCAL_CONFIG_PATH', local):
+            self.assertEqual(ports.load_config()['preferred_port'], '/b')
 
 
 if __name__ == '__main__':

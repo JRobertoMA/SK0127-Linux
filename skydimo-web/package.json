@@ -1,6 +1,6 @@
 {
   "name": "skydimo-web",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Control web de las luces LED Skydimo SK0127 en Linux",
   "main": "src/server.js",
   "scripts": {

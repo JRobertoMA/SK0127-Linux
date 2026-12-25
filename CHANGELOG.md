@@ -1,5 +1,16 @@
 # Changelog - SK0127-Linux
 
+## 1.1.0 (2026-12-25)
+
+### Añadido
+- **Recuerda el último modo** con su brillo, su color, el monitor, la fuente de audio y la superposición, y lo retoma al arrancar en cuanto encuentra las luces. Si se apagaron desde la web, siguen apagadas. Se guarda en `~/.local/state/sk0127-linux/estado.json`; cerrar la sesión no cuenta como apagarlas.
+
+### Cambiado
+- **`config.json` se lee de `~/.config/sk0127-linux/`**, para que sobreviva a las actualizaciones. Se sigue leyendo `skydimo-web/config.json` (se suman las exclusiones) y el instalador lo copia a la ruta nueva.
+
+### Corregido
+- **Efectos de música al iniciar sesión:** si el servidor de sonido aún no está listo, la captura se reintenta durante 20 s en lugar de terminar el efecto.
+
 ## 1.0.0 (2026-12-25)
 
 Primera versión publicada.

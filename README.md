@@ -8,6 +8,7 @@ Control web para las luces LED Skydimo SK0127 (65 LEDs alrededor del monitor) en
 - **Modo Ambient**: las luces toman el color de los bordes de la pantalla completa o de un área elegida con el ratón. Una superposición en pantalla permite comprobar de dónde sale cada color.
 - **Color fijo**, con brillo y color que cambian al momento, sin reiniciar el efecto.
 - **Detección automática de las luces**, aunque cambie el número de puerto. Si se desconectan, la web lo indica y, al volver a conectarlas, retoma el efecto que estaba activo.
+- **Recuerda el último modo**, con su brillo, su color y sus ajustes, y lo retoma al arrancar.
 - **Estado en tiempo real** en la web (Socket.IO), sin recargar la página.
 - **Solo local**: por defecto solo acepta conexiones desde la propia computadora.
 
@@ -47,7 +48,7 @@ Con `./install.sh --sin-arranque` solo prepara las dependencias; la web se inici
 
 ### Actualizar
 
-Descomprime la versión nueva, copia tu `skydimo-web/config.json` si lo tienes y ejecuta `./install.sh` en la carpeta nueva. Después puedes borrar la anterior.
+Descomprime la versión nueva y ejecuta `./install.sh` en la carpeta nueva. Tu configuración y el último modo elegido se guardan fuera de la carpeta del programa, así que se conservan. Después puedes borrar la carpeta anterior.
 
 ### Desinstalar
 
@@ -112,11 +113,17 @@ En canciones muy lentas (unos 75 BPM) pueden marcar el doble de pulsos.
 
 - **Pantalla completa**: captura el monitor elegido en Configuración.
 - **Área personalizada**: eliges con el ratón la zona que se captura; por ejemplo, un video sin sus barras negras.
-- **Mostrar superposición** (interruptor): dibuja en pantalla la zona de la que sale cada LED y, a su lado, el color calculado. No altera lo que se captura y deja pasar los clics. Se recuerda al volver a Ambient mientras el servidor siga abierto.
+- **Mostrar superposición** (interruptor): dibuja en pantalla la zona de la que sale cada LED y, a su lado, el color calculado. No altera lo que se captura y deja pasar los clics. Se recuerda al volver a Ambient.
 
 ### Color fijo
 
 Elige un color con el selector o con los colores predefinidos. Las luces lo mantienen hasta que se apaguen o se elija otro modo.
+
+## Lo que se recuerda
+
+La web guarda lo último que eliges: el modo (con su área de Ambient o su fuente de audio), el brillo, el color, el monitor, la fuente de audio y la superposición. Al arrancar, por ejemplo al iniciar sesión, retoma ese modo en cuanto encuentra las luces. Si lo último que hiciste fue apagarlas, siguen apagadas. Cerrar la sesión o apagar el equipo apaga las luces, pero no cambia lo guardado.
+
+Se guarda en `~/.local/state/sk0127-linux/estado.json`. Para empezar de cero, borra ese archivo y reinicia el servicio.
 
 ## Brillo y color
 
@@ -135,7 +142,7 @@ Elige un color con el selector o con los colores predefinidos. Las luces lo mant
 
 Las luces usan un chip CH340. Si hay otro dispositivo con el mismo chip (por ejemplo, los LED del mini PC AceMagic S1), no se distinguen por su nombre y los `/dev/ttyUSB*` pueden intercambiarse. Por eso las luces se reconocen por su respuesta a la consulta de modelo (`SK0127`) y por el puerto físico al que están conectadas.
 
-`skydimo-web/config.json` permite fijarlo. No existe hasta que lo crees; parte de `skydimo-web/config.example.json`:
+`~/.config/sk0127-linux/config.json` permite fijarlo. No existe hasta que lo crees; parte de `skydimo-web/config.example.json`. Después reinicia el servicio (`systemctl --user restart skydimo-web`):
 
 ```json
 {
@@ -152,6 +159,8 @@ Las rutas de `/dev/serial/by-path/` dependen del puerto USB físico. Para verlas
 ```bash
 ls -l /dev/serial/by-path/
 ```
+
+También se lee `skydimo-web/config.json`, si existe, como en versiones anteriores; el instalador lo copia a `~/.config/sk0127-linux/`. Con los dos, se suman los puertos excluidos.
 
 ## API REST
 

@@ -20,6 +20,7 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 UNIDAD="$CONFIG_DIR/systemd/user/skydimo-web.service"
 AUTOARRANQUE="$CONFIG_DIR/autostart/skydimo-web.desktop"
 MENU="$DATA_DIR/applications/skydimo-web.desktop"
+CONFIG_USUARIO="$CONFIG_DIR/sk0127-linux/config.json"
 
 CON_ARRANQUE=1
 for arg in "$@"; do
@@ -154,7 +155,16 @@ titulo "Dependencias de Node.js"
 (cd "$WEB" && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
 echo "   Listas en skydimo-web/node_modules/"
 
-# ------------------------------------------------ 5. Otros adaptadores CH340
+# ------------------------------------------------------- 5. Configuración
+# Fuera de la carpeta del programa, para que sobreviva a las actualizaciones
+if [ -f "$WEB/config.json" ] && [ ! -f "$CONFIG_USUARIO" ]; then
+    mkdir -p "$(dirname "$CONFIG_USUARIO")"
+    cp "$WEB/config.json" "$CONFIG_USUARIO"
+    titulo "Configuración"
+    echo "   Copiada a $CONFIG_USUARIO"
+fi
+
+# ------------------------------------------------ 6. Otros adaptadores CH340
 CH340="$("$VENV/bin/python" - "$WEB" <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -169,11 +179,11 @@ if [ "$(printf '%s' "$CH340" | grep -c .)" -gt 1 ]; then
     while read -r puerto; do printf '     %s\n' "$puerto"; done <<< "$CH340"
     echo "   El servidor solo usa el que responde como luces SK0127, pero les pregunta"
     echo "   a todos. Si uno controla otro aparato, exclúyelo: copia"
-    echo "   skydimo-web/config.example.json como skydimo-web/config.json y pon su ruta"
-    echo "   en \"excluded_ports\"."
+    echo "   skydimo-web/config.example.json como $CONFIG_USUARIO"
+    echo "   y pon su ruta en \"excluded_ports\". Después vuelve a ejecutar el instalador."
 fi
 
-# -------------------------------------------------------- 6. Arranque y menú
+# -------------------------------------------------------- 7. Arranque y menú
 if [ "$CON_ARRANQUE" -eq 0 ]; then
     titulo "Listo"
     echo "   Inicia la web con:  cd skydimo-web && npm start"

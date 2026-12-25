@@ -3,9 +3,11 @@ import json
 import os
 import pty
 import select
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
@@ -15,14 +17,14 @@ BLACK = (0, 0, 0)
 
 
 class ControllerTest(unittest.TestCase):
-    def start(self, *args):
+    def start(self, *args, env=None):
         self.master, slave = pty.openpty()
         self.addCleanup(self.unplug)
         self.buffer = b''
         self.proc = subprocess.Popen(
             [sys.executable, 'skydimo_controller.py', '--port', os.ttyname(slave),
              '--stdin-control', *args],
-            cwd=ROOT, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            cwd=ROOT, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
         self.addCleanup(self.finish)
         # El extremo esclavo se mantiene abierto hasta que el proceso lo abre
         first = self.next_color()
@@ -124,6 +126,38 @@ class ControllerTest(unittest.TestCase):
         self.proc.send_signal(signal.SIGTERM)
         self.assertEqual(self.last_color(), BLACK)
         self.assertEqual(self.proc.wait(3), 0)
+
+    def test_audio_reintenta_si_el_sonido_no_esta_listo(self):
+        """Al iniciar sesión, parec puede fallar unas veces antes de funcionar"""
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        count = os.path.join(tmp, 'veces')
+        fake = os.path.join(tmp, 'parec')
+        with open(fake, 'w') as f:
+            # Falla las dos primeras veces; después envía audio sin parar
+            f.write(f"""#!/bin/sh
+n=$(cat '{count}' 2>/dev/null || echo 0); n=$((n + 1)); echo $n > '{count}'
+[ $n -le 2 ] && exit 1
+exec cat /dev/zero
+""")
+        os.chmod(fake, 0o755)
+        env = {**os.environ, 'PATH': tmp + os.pathsep + os.environ['PATH']}
+
+        self.assertIsNotNone(self.start('--mode', 'audio_pulse', env=env))
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline and self.read_count(count) < 3:
+            self.assertIsNotNone(self.next_color(1))
+        self.assertGreaterEqual(self.read_count(count), 3)
+        self.assertIsNone(self.proc.poll())
+        self.assertIsNotNone(self.next_color(1))
+
+    @staticmethod
+    def read_count(path):
+        try:
+            with open(path) as f:
+                return int(f.read() or 0)
+        except FileNotFoundError:
+            return 0
 
 
 if __name__ == '__main__':

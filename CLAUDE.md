@@ -47,12 +47,13 @@ public/app.js ──REST + Socket.IO──> src/server.js ──spawn(.venv)─�
 - **Brillo y color en marcha.** Con `--stdin-control`, el efecto lee órdenes JSON por stdin (`{"brightness": 0.5}`, `{"color": [r, g, b]}`), sin reiniciarse. Si stdin se cierra, apaga las luces y termina.
 - **Señales del controlador.** `SIGTERM`/`SIGINT` apagan las luces al salir; `SIGUSR1` las deja como están, para relevar un efecto por otro sin parpadeo. Código 0: luces apagadas (o relevo); 3: se perdió la conexión, y el servidor retoma el efecto al reconectar.
 - **stdout frente a stderr en Python.** Los comandos `--list-*` y `select_screen_area.py` imprimen JSON en stdout, que Node parsea. Cualquier mensaje para humanos debe ir a stderr, o se rompe el parseo.
+- **Estado guardado.** `saveState()` escribe en `~/.local/state/sk0127-linux/estado.json` lo que elige el usuario (efecto, brillo, color, monitor, audio, superposición); `loadState()` lo lee al arrancar y deja el efecto en `resumeEffect`, que `findSkydimoPort()` arranca al encontrar las luces. Un endpoint que cambie algo de eso debe llamar a `saveState()`. `shutdown()` activa `closing` antes de apagar: el apagado del cierre de sesión no se guarda.
 - **El estado se difunde** con el evento `status` de Socket.IO (siempre mediante `getStatus()`/`emitStatus()`); la salida de Python se reenvía a la interfaz con el evento `log`.
 - **Ambient con área personalizada**: `server.js` ejecuta `../select_screen_area.py` (en la raíz del repo, no en `skydimo-web/`) y pasa el área obtenida como `--area-*`.
 - **Superposición de ambient.** `ambient_overlay.py` (GTK, con `/usr/bin/python3`: el `.venv` no trae GTK) dibuja en pantalla la zona de cada LED y su color. La abre el propio efecto ambient al recibir `{"overlay": true}` y recibe por stdin las zonas de `ambient_cells()` y los colores. Las muestras van fuera de las franjas capturadas (`DEPTH`) para no alterar lo que se mide.
 - **Audio.** `audio_analysis.py` calcula niveles suavizados y un reloj de pulsos (`beat`, `pulse`, `period`) a partir del tempo; `audio_effects.py` dibuja. Los efectos deben moverse con el tiempo (`DT`) o el pulso, no con el volumen de un bloque: así era antes y se veían acelerados y sin ritmo. `PATH` recorre los LEDs en orden físico; `HEIGHT` y `DISTANCE` dan su posición.
 
-Para añadir un efecto de audio: una clase `Effect` en `audio_effects.py` y su entrada en `EFFECTS`; `effectMap` y la validación de rango 1–9 en `server.js`; y un botón `.tile.effect-btn` con `data-effect` y `data-mode` en `public/index.html`.
+Para añadir un efecto de audio: una clase `Effect` en `audio_effects.py` y su entrada en `EFFECTS`; su modo en `AUDIO_MODES` de `server.js` (en el orden de los botones); y un botón `.tile.effect-btn` con `data-effect` y `data-mode` en `public/index.html`.
 
 **La interfaz web** sigue `DESIGN.md` (raíz): sobria, como los ajustes del sistema, en claro y oscuro. Sin emojis en la interfaz, el registro ni los mensajes de Python; iconos SVG solo en la navegación.
 
@@ -61,7 +62,7 @@ Para añadir un efecto de audio: una clase `Effect` en `audio_effects.py` y su e
 El CH340 del hub son las luces Skydimo; el otro controla los LED del mini PC AceMagic S1 y lo usa el servicio `s1panel`. **Nunca se debe abrir ni escribir en el del mini PC.** Comparten VID/PID, no tienen número de serie y los `/dev/ttyUSB*` pueden intercambiarse.
 
 - `skydimo-web/ports.py` concentra la detección: usa rutas `/dev/serial/by-path` (conexión física) y confirma las luces con la consulta `Moni-A`, a la que responden `SK0127,...`.
-- `skydimo-web/config.json` define `preferred_port` y `excluded_ports`. Los excluidos no se listan ni se consultan, y `connect()` los rechaza.
+- `config.json` define `preferred_port` y `excluded_ports`. `load_config()` lee `~/.config/sk0127-linux/config.json` y `skydimo-web/config.json`: suma las exclusiones y manda el preferido del primero. Los excluidos no se listan ni se consultan, y `connect()` los rechaza.
 - `watchPort()` en `server.js` comprueba cada segundo si el puerto sigue ahí y busca las luces cuando aparece un dispositivo serie nuevo. `selectedPort` es `null` mientras no estén conectadas, y `status.connected` lo refleja en la web. Un endpoint nuevo que inicie un efecto debe usar el middleware `requirePort`.
 - El puerto se abre en exclusiva. Si se pierde la conexión, `send_colors()` lanza `PortLostError` y el proceso termina con código 3.
 

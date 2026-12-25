@@ -21,6 +21,10 @@ const PYTHON = path.join(__dirname, '../../.venv/bin/python');
 // Código con el que sale el controlador si pierde las luces
 const EXIT_PORT_LOST = 3;
 const CONTROLLER_SCRIPT = path.join(__dirname, '../skydimo_controller.py');
+// Lo último que eligió el usuario, para retomarlo al volver a arrancar
+const STATE_FILE = path.join(
+    process.env.XDG_STATE_HOME || path.join(require('os').homedir(), '.local/state'),
+    'sk0127-linux', 'estado.json');
 
 // Estado global
 let activeEffect = null;   // { mode, params } pedido por el usuario
@@ -33,6 +37,98 @@ let selectedPort = null; // null mientras las luces no estén conectadas
 let selectedModel = null;
 let selectedMonitor = 1;
 let selectedAudioSource = '@DEFAULT_MONITOR@'; // Salida predeterminada del sistema
+let closing = false; // El servidor se está cerrando: no se guarda el apagado
+
+// En el orden de los botones de la web (1 a 9)
+const AUDIO_MODES = ['audio_vu', 'audio_visualizer', 'audio_party', 'audio_star', 'audio_sync',
+    'audio_sine', 'audio_bubbles', 'audio_circles', 'audio_pulse'];
+
+// ==================== ESTADO GUARDADO ====================
+
+function writeState() {
+    const state = {
+        effect: activeEffect || resumeEffect,
+        brightness: currentBrightness,
+        color: currentColor,
+        monitor: selectedMonitor,
+        audioSource: selectedAudioSource,
+        overlay: ambientOverlay
+    };
+    try {
+        fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+        const tmp = `${STATE_FILE}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+        fs.renameSync(tmp, STATE_FILE);
+    } catch (error) {
+        console.error('No se pudo guardar el estado:', error.message);
+    }
+}
+
+/**
+ * Guarda lo que eligió el usuario. Al cerrar no se guarda: el servidor apaga
+ * las luces, pero lo elegido es lo que había antes
+ */
+let saveTimer = null;
+function saveState(delay = 0) {
+    if (closing) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (delay) {
+        saveTimer = setTimeout(() => { saveTimer = null; writeState(); }, delay);
+    } else {
+        writeState();
+    }
+}
+
+const isInt = v => Number.isInteger(v);
+const isByte = v => isInt(v) && v >= 0 && v <= 255;
+
+// Devuelve el efecto guardado si es válido, o null
+function validEffect(effect) {
+    if (!effect || typeof effect !== 'object' || !effect.params || typeof effect.params !== 'object') return null;
+    const { mode, params } = effect;
+    if (mode === 'static') return { mode, params: {} };
+    if (AUDIO_MODES.includes(mode)) {
+        return { mode, params: typeof params.audioSource === 'string' ? { audioSource: params.audioSource } : {} };
+    }
+    if (mode === 'ambient') {
+        const a = params.area;
+        if (a && [a.left, a.top, a.width, a.height].every(isInt) && a.width > 0 && a.height > 0) {
+            return { mode, params: { area: { left: a.left, top: a.top, width: a.width, height: a.height } } };
+        }
+        return { mode, params: isInt(params.monitor) ? { monitor: params.monitor } : {} };
+    }
+    return null;
+}
+
+/**
+ * Recupera lo guardado. El efecto queda pendiente y arranca en cuanto
+ * aparecen las luces (findSkydimoPort). Lo que no sea válido se ignora
+ */
+function loadState() {
+    let state;
+    try {
+        state = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    } catch (error) {
+        if (error.code !== 'ENOENT') {
+            console.error(`Estado guardado ilegible (${STATE_FILE}), se empieza de cero:`, error.message);
+        }
+        return;
+    }
+    if (!state || typeof state !== 'object') return;
+
+    if (typeof state.brightness === 'number' && state.brightness >= 0.1 && state.brightness <= 1) {
+        currentBrightness = state.brightness;
+    }
+    const c = state.color;
+    if (c && [c.r, c.g, c.b].every(isByte)) currentColor = { r: c.r, g: c.g, b: c.b };
+    if (isInt(state.monitor)) selectedMonitor = state.monitor;
+    if (typeof state.audioSource === 'string' && state.audioSource) selectedAudioSource = state.audioSource;
+    if (typeof state.overlay === 'boolean') ambientOverlay = state.overlay;
+
+    resumeEffect = validEffect(state.effect);
+    console.log(resumeEffect ? `Se retomará: ${resumeEffect.mode}` : 'Estado recuperado: luces apagadas');
+}
 
 // Middleware
 app.use(express.json());
@@ -167,6 +263,7 @@ function startEffect(mode, params = {}) {
     const effect = { mode, params };
     activeEffect = effect;
     resumeEffect = null;
+    saveState();
     emitStatus();
 
     enqueue(async () => {
@@ -185,6 +282,7 @@ function startEffect(mode, params = {}) {
 function turnOff() {
     activeEffect = null;
     resumeEffect = null;
+    saveState();
     emitStatus();
 
     return enqueue(async () => {
@@ -365,6 +463,7 @@ app.post('/api/config/monitor', (req, res) => {
     }
 
     selectedMonitor = monitor;
+    saveState();
     console.log(`Monitor seleccionado: ${selectedMonitor}`);
 
     res.json({ success: true, monitor: selectedMonitor });
@@ -379,6 +478,7 @@ app.post('/api/config/audio-source', (req, res) => {
     }
 
     selectedAudioSource = source;
+    saveState();
     console.log(`Fuente de audio seleccionada: ${selectedAudioSource}`);
 
     res.json({ success: true, source: selectedAudioSource });
@@ -407,6 +507,7 @@ app.post('/api/lights/color', requirePort, (req, res) => {
     // Color fijo y Pulse lo cambian en marcha; con cualquier otro, pasa a color fijo
     if (activeEffect && ['static', 'audio_pulse'].includes(activeEffect.mode)) {
         sendCommand({ color: [currentColor.r, currentColor.g, currentColor.b] });
+        saveState();
         emitStatus();
     } else {
         startEffect('static');
@@ -425,6 +526,7 @@ app.post('/api/lights/brightness', (req, res) => {
 
     currentBrightness = Math.max(0.1, value);
     sendCommand({ brightness: currentBrightness });
+    saveState(1000); // el control se arrastra: se guarda al soltarlo
     emitStatus();
 
     res.json({ success: true, brightness: currentBrightness });
@@ -434,23 +536,11 @@ app.post('/api/lights/brightness', (req, res) => {
 app.post('/api/effects/audio/:effectId', requirePort, (req, res) => {
     const effectId = parseInt(req.params.effectId);
 
-    if (effectId < 1 || effectId > 9) {
+    if (!(effectId >= 1 && effectId <= AUDIO_MODES.length)) {
         return res.status(400).json({ error: 'ID de efecto debe estar entre 1 y 9' });
     }
 
-    const effectMap = {
-        1: 'audio_vu',
-        2: 'audio_visualizer',
-        3: 'audio_party',
-        4: 'audio_star',
-        5: 'audio_sync',
-        6: 'audio_sine',
-        7: 'audio_bubbles',
-        8: 'audio_circles',
-        9: 'audio_pulse'
-    };
-
-    const effectMode = effectMap[effectId];
+    const effectMode = AUDIO_MODES[effectId - 1];
     startEffect(effectMode, { audioSource: selectedAudioSource });
 
     res.json({ success: true, effect: effectMode });
@@ -482,6 +572,7 @@ app.post('/api/effects/ambient/overlay', (req, res) => {
     }
 
     ambientOverlay = enabled;
+    saveState();
     if (activeEffect && activeEffect.mode === 'ambient') {
         sendCommand({ overlay: enabled });
     }
@@ -557,9 +648,11 @@ io.on('connection', (socket) => {
 
 if (!fs.existsSync(PYTHON)) {
     console.error(`Falta el entorno de Python: ${PYTHON}`);
-    console.error('Créalo con ./install.sh desde skydimo-web');
+    console.error('Créalo con ./install.sh en la carpeta del proyecto');
     process.exit(1);
 }
+
+loadState();
 
 server.on('error', (error) => {
     if (error.code !== 'EADDRINUSE') throw error;
@@ -581,9 +674,10 @@ server.listen(PORT, HOST, () => {
 });
 
 // Al cerrar, apagar las luces si había un efecto en marcha
-let closing = false;
 async function shutdown() {
     if (closing) return;
+    // Un brillo pendiente de guardar se guarda ya; el apagado de después, no
+    if (saveTimer) saveState();
     closing = true;
     console.log('\nCerrando servidor...');
     if (currentProcess) await turnOff();
